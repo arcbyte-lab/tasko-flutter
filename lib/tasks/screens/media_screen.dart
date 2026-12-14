@@ -265,27 +265,27 @@ class _FilesPageState extends State<_FilesPage> {
           grid: true,
           children: [
             for (final f in files)
-              _FileCell(
+              FileCell(
                 f,
                 now: widget.now,
                 onTap: f.type == MediaType.image
                     ? () => widget.onOpenImage(images, images.indexOf(f))
-                    : () => _hand(f),
+                    : () => openOutside(context, f),
               ),
           ],
         );
       },
     ),
   );
+}
 
-  /// Hands a document or link to the phone.
-  Future<void> _hand(MediaFile f) async {
-    final ok = await launchUrl(
-      Uri.parse(f.url),
-      mode: LaunchMode.externalApplication,
-    );
-    if (!ok && mounted) showToast(context, 'No app can open ${f.name}');
-  }
+/// Hands a document or link to the phone.
+Future<void> openOutside(BuildContext context, MediaFile f) async {
+  final ok = await launchUrl(
+    Uri.parse(f.url),
+    mode: LaunchMode.externalApplication,
+  );
+  if (!ok && context.mounted) showToast(context, 'No app can open ${f.name}');
 }
 
 /// The images among [files], in grid order: what the viewer swipes through.
@@ -679,11 +679,13 @@ class _FolderRow extends StatelessWidget {
   }
 }
 
-class _FileCell extends StatelessWidget {
-  const _FileCell(this.file, {required this.now, required this.onTap});
+/// A file's tile: the image or an icon, its name, then its size and, with
+/// [now], its date. Also a document in a comment (v2-B36).
+class FileCell extends StatelessWidget {
+  const FileCell(this.file, {super.key, this.now, required this.onTap});
 
   final MediaFile file;
-  final DateTime now;
+  final DateTime? now;
   final VoidCallback? onTap;
 
   @override
@@ -699,7 +701,7 @@ class _FileCell extends StatelessWidget {
     );
     final meta = [
       if (file.size case final s?) fileSize(s),
-      if (file.uploadedAt case final d?) shortDate(d, now),
+      if ((file.uploadedAt, now) case (final d?, final now?)) shortDate(d, now),
     ].join(' · ');
     return GestureDetector(
       onTap: onTap,

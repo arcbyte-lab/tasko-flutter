@@ -1,3 +1,5 @@
+import 'dart:ui' show VoidCallback;
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'models.dart';
@@ -13,6 +15,12 @@ class DiscussionListCubit extends Cubit<DiscussionListState> {
 
   final TasksApi _api;
   String _query = '';
+
+  /// A comment may get through after the app has left Discussion.
+  @override
+  void emit(DiscussionListState state) {
+    if (!isClosed) super.emit(state);
+  }
 
   /// The search in force; empty for the full list.
   String get query => _query;
@@ -55,10 +63,15 @@ class ConversationState {
 
 /// One conversation: a task's comments. Opening it marks it read.
 class ConversationCubit extends Cubit<ConversationState> {
-  ConversationCubit(this._api, this.task) : super(const ConversationState());
+  ConversationCubit(this._api, this.task, {this.onSentLate})
+    : super(const ConversationState());
 
   final TasksApi _api;
   final Task task;
+
+  /// A comment got through after the page was left: what is on screen by then
+  /// does not have it.
+  final VoidCallback? onSentLate;
 
   /// A comment with files takes seconds; the page may be closed by then.
   @override
@@ -92,6 +105,7 @@ class ConversationCubit extends Cubit<ConversationState> {
     final body = text.trim();
     if ((body.isEmpty && files.isEmpty) || state.readOnly) return;
     final c = await _api.addComment(task, body, files: files);
+    if (isClosed) onSentLate?.call();
     emit(
       ConversationState(
         comments: [...state.comments, c],

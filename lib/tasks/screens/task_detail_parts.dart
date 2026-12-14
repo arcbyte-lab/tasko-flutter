@@ -7,6 +7,7 @@ import '../models.dart';
 import '../task_detail_cubit.dart';
 import '../task_rules.dart';
 import '../widgets/comment_composer.dart';
+import '../widgets/comment_files.dart';
 import '../widgets/pickers.dart';
 
 /// Tapping the reviewer chip: everyone who may decide the task (0040).
@@ -64,19 +65,25 @@ Future<void> showReviewersSheet(
 Future<void> showTaskDiscussion(
   BuildContext context,
   TaskDetailCubit cubit,
-  DateTime now,
-) => showPicker<void>(
+  DateTime now, {
+  required OpenImage onOpenImage,
+}) => showPicker<void>(
   context,
   BlocProvider.value(
     value: cubit,
-    child: TaskDiscussion(now: now),
+    child: TaskDiscussion(now: now, onOpenImage: onOpenImage),
   ),
 );
 
 class TaskDiscussion extends StatelessWidget {
-  const TaskDiscussion({super.key, required this.now});
+  const TaskDiscussion({
+    super.key,
+    required this.now,
+    required this.onOpenImage,
+  });
 
   final DateTime now;
+  final OpenImage onOpenImage;
 
   @override
   Widget build(BuildContext context) {
@@ -116,8 +123,12 @@ class TaskDiscussion extends StatelessWidget {
                       shrinkWrap: true,
                       itemCount: comments.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 14),
-                      itemBuilder: (_, i) =>
-                          _CommentRow(comments[i], now, state.me?.id),
+                      itemBuilder: (_, i) => _CommentRow(
+                        comments[i],
+                        now,
+                        state.me?.id,
+                        onOpenImage,
+                      ),
                     ),
             ),
             if (write) ...[
@@ -134,11 +145,12 @@ class TaskDiscussion extends StatelessWidget {
 }
 
 class _CommentRow extends StatelessWidget {
-  const _CommentRow(this.comment, this.now, this.meId);
+  const _CommentRow(this.comment, this.now, this.meId, this.onOpenImage);
 
   final Comment comment;
   final DateTime now;
   final int? meId;
+  final OpenImage onOpenImage;
 
   @override
   Widget build(BuildContext context) {
@@ -174,10 +186,16 @@ class _CommentRow extends StatelessWidget {
                   ),
                 ],
               ),
-              Text(
-                comment.body,
-                style: TextStyle(fontSize: 15, color: c.textStrong),
-              ),
+              if (comment.body.isNotEmpty)
+                Text(
+                  comment.body,
+                  style: TextStyle(fontSize: 15, color: c.textStrong),
+                ),
+              if (comment.files.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: CommentFiles(comment.files, onOpenImage: onOpenImage),
+                ),
             ],
           ),
         ),

@@ -2,15 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../models.dart';
+import 'comment_files.dart';
 
 /// The v2 comment row (frames `discussion ! conversation`, and task detail
 /// from B48): a small slate initial, the name and time, then the text. No
 /// bubbles; the viewer's own rows say "You".
 class CommentRow extends StatelessWidget {
-  const CommentRow(this.comment, {super.key, required this.mine});
+  const CommentRow(
+    this.comment, {
+    super.key,
+    required this.mine,
+    required this.onOpenImage,
+  });
 
   final Comment comment;
   final bool mine;
+  final OpenImage onOpenImage;
 
   @override
   Widget build(BuildContext context) {
@@ -64,11 +71,17 @@ class CommentRow extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                comment.body,
-                style: TextStyle(fontSize: 15, color: c.textDefault),
-              ),
+              if (comment.body.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  comment.body,
+                  style: TextStyle(fontSize: 15, color: c.textDefault),
+                ),
+              ],
+              if (comment.files.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                CommentFiles(comment.files, onOpenImage: onOpenImage),
+              ],
             ],
           ),
         ),

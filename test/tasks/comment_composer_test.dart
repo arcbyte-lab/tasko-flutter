@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -12,6 +13,7 @@ import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/task_detail_page.dart';
 import 'package:tasko/tasks/screens/task_detail_parts.dart';
 import 'package:tasko/tasks/task_detail_cubit.dart';
+import 'package:tasko/tasks/upload_rules.dart';
 import 'package:tasko/tasks/widgets/comment_composer.dart';
 
 import '../fixture.dart';
@@ -61,6 +63,73 @@ void main() {
     await tester.pump(const Duration(seconds: 10)); // the toast goes
   });
 
+  for (final (mode, theme) in [('dark', darkTheme), ('light', lightTheme)]) {
+    testWidgets('$mode: picked files wait above the field, can be taken off, '
+        'and go with the comment', (tester) async {
+      var answer = Completer<void>();
+      final sent = <List<String>>[];
+      PickedFile picked(String name, List<int> bytes) => (
+        name: name,
+        size: bytes.length,
+        read: () async => Uint8List.fromList(bytes),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: CommentComposer(
+              pickFiles: () async => [
+                picked('shot.png', _pixel),
+                picked('a very long name for a document.pdf', [1]),
+                picked('run.exe', [1]),
+                picked('broken.jpg', [1]),
+              ],
+              onSend: (_, files) {
+                sent.add([for (final f in files) f.name]);
+                return answer.future;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Attach files'));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text("run.exe: this type of file can't be sent"),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('a very long name for a document.pdf'), findsOneWidget);
+      expect(find.bySemanticsLabel('Remove shot.png'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const ValueKey('remove-broken.jpg')));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send')); // files only
+      await tester.pump();
+      await tester.pump();
+      expect(sent.single, ['shot.png', 'a very long name for a document.pdf']);
+      // Nothing can be changed while it is on its way.
+      expect(find.byKey(const ValueKey('remove-shot.png')), findsNothing);
+      await tester.tap(find.byTooltip('Attach files'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('remove-broken.jpg')), findsNothing);
+
+      answer.completeError(const ApiException(503, 'Try again'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('remove-shot.png')), findsOneWidget);
+      answer = Completer()..complete();
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+      await tester.pump();
+      expect(sent, hasLength(2));
+      expect(find.byKey(const ValueKey('remove-shot.png')), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
+
   testWidgets('a failure is told even after leaving the page', (tester) async {
     final answer = Completer<void>();
     await tester.pumpWidget(
@@ -105,7 +174,7 @@ void main() {
         home: Scaffold(
           body: BlocProvider.value(
             value: cubit,
-            child: TaskDiscussion(now: today),
+            child: TaskDiscussion(now: today, onOpenImage: (_, _) {}),
           ),
         ),
       ),
@@ -200,6 +269,12 @@ void main() {
     });
   });
 }
+
+/// A 1 x 1 PNG.
+final _pixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9'
+  'awAAAABJRU5ErkJggg==',
+);
 
 /// Stands in for the phone's picker.
 class _Picker extends FilePickerPlatform {

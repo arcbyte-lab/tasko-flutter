@@ -65,6 +65,20 @@ class _TaskDetailRoute extends StatelessWidget {
     return BlocBuilder<TaskDetailCubit, TaskDetailState>(
       builder: (context, state) {
         final task = state.task;
+        // An image proof, or one in the task's thread, opens in the viewer
+        // (0026), as Media's do.
+        void openImage(List<MediaFile> images, int i) => openImageViewer(
+          context,
+          api: api,
+          images: images,
+          index: i,
+          task: (
+            id: task.id,
+            code: task.code,
+            name: task.name,
+            place: state.detail!.tab.name,
+          ),
+        );
         return TaskDetailPage(
           state: state,
           today: today,
@@ -76,19 +90,7 @@ class _TaskDetailRoute extends StatelessWidget {
             proofs: state.detail!.proofs,
             meId: state.me?.id,
             today: today,
-            // An image proof opens in the viewer (0026), as Media's do.
-            onOpenImage: (images, i) => openImageViewer(
-              context,
-              api: api,
-              images: images,
-              index: i,
-              task: (
-                id: task.id,
-                code: task.code,
-                name: task.name,
-                place: state.detail!.tab.name,
-              ),
-            ),
+            onOpenImage: openImage,
           ),
           onExtension: () async {
             final v = await showExtensionRequest(
@@ -100,7 +102,8 @@ class _TaskDetailRoute extends StatelessWidget {
             await cubit.requestExtension(v.$1, v.$2);
             if (context.mounted) showToast(context, 'extension requested');
           },
-          onDiscussion: () => showTaskDiscussion(context, cubit, today),
+          onDiscussion: () =>
+              showTaskDiscussion(context, cubit, today, onOpenImage: openImage),
           onEdit: cubit.startEdit,
           onArchive: () async {
             final yes = await showArchiveConfirm(

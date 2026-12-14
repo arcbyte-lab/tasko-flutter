@@ -10,8 +10,10 @@ import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../widgets/comment_composer.dart';
+import '../widgets/comment_files.dart';
 import '../widgets/comment_row.dart';
 import '../../widgets/user_avatar.dart';
+import 'image_viewer.dart';
 import 'task_detail_page.dart';
 
 /// The Discussion tab of the app shell (B32). It loads the list each time
@@ -54,6 +56,7 @@ class DiscussionTab extends StatelessWidget {
               task: task,
               place: d.tabName,
               today: state.today,
+              onSentLate: cubit.load,
             );
             await cubit.load();
           },
@@ -280,15 +283,17 @@ class _Row extends StatelessWidget {
 }
 
 /// Pushes one conversation, over the nav bar. Opening it marks it read.
-/// [place] is the task's project or division, for the pill.
+/// [place] is the task's project or division, for the pill. [onSentLate] runs
+/// when a comment gets through after the page was left.
 Future<void> openConversation(
   BuildContext context, {
   required TasksApi api,
   required Task task,
   required String place,
   required DateTime today,
+  VoidCallback? onSentLate,
 }) async {
-  final cubit = ConversationCubit(api, task)..load();
+  final cubit = ConversationCubit(api, task, onSentLate: onSentLate)..load();
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => BlocProvider.value(
@@ -308,6 +313,18 @@ Future<void> openConversation(
               task: task,
               today: today,
               from: 'DISCUSSION',
+            ),
+            onOpenImage: (images, i) => openImageViewer(
+              context,
+              api: api,
+              images: images,
+              index: i,
+              task: (
+                id: task.id,
+                code: task.code,
+                name: task.name,
+                place: place,
+              ),
             ),
           ),
         ),
@@ -329,6 +346,7 @@ class ConversationView extends StatefulWidget {
     required this.now,
     required this.onSend,
     required this.onOpenTask,
+    required this.onOpenImage,
     this.onRetry,
   });
 
@@ -339,6 +357,7 @@ class ConversationView extends StatefulWidget {
   final Future<void> Function(String text, List<FileUpload> files) onSend;
 
   final VoidCallback onOpenTask;
+  final OpenImage onOpenImage;
   final VoidCallback? onRetry;
 
   @override
@@ -373,7 +392,13 @@ class _ConversationViewState extends State<ConversationView> {
         items.add(_DatePill(_day(comment.createdAt)));
         last = day;
       }
-      items.add(CommentRow(comment, mine: comment.author.id == me?.id));
+      items.add(
+        CommentRow(
+          comment,
+          mine: comment.author.id == me?.id,
+          onOpenImage: widget.onOpenImage,
+        ),
+      );
     }
 
     return Scaffold(
