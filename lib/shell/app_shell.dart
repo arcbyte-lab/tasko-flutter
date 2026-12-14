@@ -32,9 +32,11 @@ class _AppShellState extends State<AppShell> {
     final unreadChats = context.select(
       (HomeCubit c) => c.state.chatsUnread > 0,
     );
+    // Read here: the Scaffold takes it away from the tab it resizes.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       body: switch (_tab) {
-        NavTab.home => const HomePanel(),
+        NavTab.home => HomePanel(keyboardOpen: keyboardOpen),
         NavTab.discussion => const DiscussionTab(),
         NavTab.media => const MediaTab(),
         NavTab.account => AccountTab(

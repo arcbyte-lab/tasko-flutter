@@ -202,7 +202,9 @@ Future<void> _openTask(BuildContext context, HomeState state, Task task) async {
 
 /// Connects [HomeView] (or [WorkbenchView], once opened) to [HomeCubit].
 class HomePanel extends StatelessWidget {
-  const HomePanel({super.key});
+  const HomePanel({super.key, this.keyboardOpen = false});
+
+  final bool keyboardOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +222,7 @@ class HomePanel extends StatelessWidget {
             )
           : HomeView(
               state: state,
+              keyboardOpen: keyboardOpen,
               onSelectTab: cubit.selectTab,
               onDayTap: cubit.selectDay,
               onClearDay: cubit.clearDay,
