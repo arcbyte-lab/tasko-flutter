@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +11,9 @@ import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/discussion_screen.dart';
+import 'package:tasko/tasks/screens/task_detail_page.dart';
 import 'package:tasko/tasks/tasks_api.dart';
+import 'package:tasko/tasks/widgets/comment_row.dart';
 
 import '../fixture.dart';
 
@@ -171,6 +175,137 @@ void main() {
         expect(find.text('Retry'), findsOneWidget);
       });
 
+      /// v2-B36, frame `discussion ! conversation-images`, on v2-A39's
+      /// thread: an image with a document, five images, a long name, and an
+      /// image with no text.
+      Finder image(String name) => find.bySemanticsLabel(name);
+
+      testWidgets('a thread with files: three across, and Media\'s tile for a '
+          'document', (tester) async {
+        await openList(tester, theme);
+        expect(find.text('You: sent an attachment'), findsOneWidget);
+        await tester.tap(find.text('Translate the pricing page'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // The last comment is an image alone: no empty line of text.
+        expect(image('final check'), findsOneWidget);
+        expect(
+          find.descendant(of: find.byType(CommentRow), matching: find.text('')),
+          findsNothing,
+        );
+        expect(find.textContaining('Glossary of pricing'), findsOneWidget);
+        expect(find.text('400 KB'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          image('pricing top'),
+          -100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        final five = [
+          for (final n in ['top', 'plans', 'table wide', 'questions', 'footer'])
+            tester.getRect(image('pricing $n')),
+        ];
+        for (final r in five) {
+          expect(r.width, r.height);
+          expect(r.size, five.first.size);
+        }
+        expect(five[1].left - five[0].right, 6);
+        expect([five[1].top, five[2].top], [five[0].top, five[0].top]);
+        expect((five[3].left, five[3].top), (five[0].left, five[0].bottom + 6));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('an image opens the viewer on its own comment', (
+        tester,
+      ) async {
+        await openList(tester, theme);
+        await tester.tap(find.text('Translate the pricing page'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          image('pricing top'),
+          -100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(image('pricing table wide'));
+        await tester.pumpAndSettle();
+        expect(find.text('3 / 5'), findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.text('Start of conversation'), findsNothing);
+        expect(find.byType(ConversationView), findsOneWidget);
+      });
+
+      testWidgets('leaving while a comment is on its way: the list shows it '
+          'once it is sent', (tester) async {
+        phone(tester);
+        final slow = _SlowComment(fixtureJson(), today: today);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: RepositoryProvider<TasksApi>.value(
+              value: slow,
+              child: BlocProvider(
+                create: (_) => HomeCubit(slow, now: () => today)..load(),
+                child: AppShell(onLogOut: () {}),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Discussion'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Translate the pricing page'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Write a comment…'),
+          'On its way',
+        );
+        await tester.tap(find.byTooltip('Send'));
+        await tester.pump();
+        await tester.tap(find.text('DISCUSSION'));
+        await tester.pumpAndSettle();
+        expect(find.text('You: On its way'), findsNothing);
+        slow.answer.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('You: On its way'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the task\'s own thread shows them too', (tester) async {
+        phone(tester);
+        api = fixtureApi(today: today);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => openTaskDetail(
+                  context,
+                  api: api,
+                  task: api.taskOf('web-extension'),
+                  today: today,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Discussion'));
+        await tester.pumpAndSettle();
+        expect(find.text('DISCUSSION · 4'), findsOneWidget);
+        expect(image('pricing page now'), findsOneWidget);
+        expect(find.text('words-to-translate.csv'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(image('pricing page now'));
+        await tester.pumpAndSettle();
+        expect(find.text('1 / 1'), findsOneWidget);
+      });
+
       testWidgets('a conversation that failed to load offers Retry', (
         tester,
       ) async {
@@ -185,6 +320,7 @@ void main() {
             now: today,
             onSend: (_, _) async {},
             onOpenTask: () {},
+            onOpenImage: (_, _) {},
             onRetry: () => retried++,
           ),
         );
@@ -213,5 +349,22 @@ void main() {
         }
       });
     });
+  }
+}
+
+/// Sends a comment only once [answer] completes.
+class _SlowComment extends FixtureTasksApi {
+  _SlowComment(super.json, {required super.today}) : super.fromJson();
+
+  final answer = Completer<void>();
+
+  @override
+  Future<Comment> addComment(
+    Task task,
+    String body, {
+    List<FileUpload> files = const [],
+  }) async {
+    await answer.future;
+    return super.addComment(task, body, files: files);
   }
 }
