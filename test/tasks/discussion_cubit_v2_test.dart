@@ -27,7 +27,7 @@ void main() {
       'Reply to the design review',
       'Fix the broken sign-up link',
     ]);
-    expect(l.discussions, hasLength(6));
+    expect(l.discussions, hasLength(7));
     expect(l.unread, 2);
     final today = l.discussions.firstWhere(
       (d) => d.name == 'Reply to the design review',
@@ -91,7 +91,7 @@ void main() {
   test('the list cubit searches and keeps the search', () async {
     final c = DiscussionListCubit(api);
     await c.load();
-    expect(c.state.list!.discussions, hasLength(6));
+    expect(c.state.list!.discussions, hasLength(7));
     expect(c.query, isEmpty);
     await c.load('sign-up');
     expect(c.state.list!.discussions, hasLength(1));
