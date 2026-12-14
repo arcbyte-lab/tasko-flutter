@@ -36,6 +36,7 @@ class HomeView extends StatelessWidget {
     required this.onOpenWorkbench,
     required this.onRetry,
     this.onHoldProject,
+    this.keyboardOpen = false,
   });
 
   final HomeState state;
@@ -61,6 +62,10 @@ class HomeView extends StatelessWidget {
 
   /// A long-press on a project chip, with where the chip is (B40).
   final void Function(TaskTab project, Rect chip)? onHoldProject;
+
+  /// The keyboard leaves no room for the calendar and the workbench card, so
+  /// they go and the search's results show (v2-B37).
+  final bool keyboardOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -100,18 +105,19 @@ class HomeView extends StatelessWidget {
                     onSelect: onSelectTab,
                     onLongPress: onHoldProject,
                   ),
-                  HomeCalendar(
-                    month: state.month,
-                    week: state.week,
-                    today: state.today,
-                    taskDays: state.taskDays,
-                    selectedDay: state.selectedDay,
-                    showsWeek: state.showsWeek,
-                    onDayTap: onDayTap,
-                    onMonthChange: onMonthChange,
-                    onWeekChange: onWeekChange,
-                    onToday: onToday,
-                  ),
+                  if (!keyboardOpen)
+                    HomeCalendar(
+                      month: state.month,
+                      week: state.week,
+                      today: state.today,
+                      taskDays: state.taskDays,
+                      selectedDay: state.selectedDay,
+                      showsWeek: state.showsWeek,
+                      onDayTap: onDayTap,
+                      onMonthChange: onMonthChange,
+                      onWeekChange: onWeekChange,
+                      onToday: onToday,
+                    ),
                   Expanded(
                     child: NotificationListener<ScrollNotification>(
                       onNotification: (n) {
@@ -138,14 +144,17 @@ class HomeView extends StatelessWidget {
                         onToggleCompleted: onToggleCompleted,
                         onOpen: onOpen,
                         // Room for the floating card.
-                        bottomInset: 120,
+                        bottomInset: keyboardOpen ? 16 : 120,
                       ),
                     ),
                   ),
                 ],
               ],
             ),
-            if (!state.loading && !state.failed && state.hasWork)
+            if (!keyboardOpen &&
+                !state.loading &&
+                !state.failed &&
+                state.hasWork)
               Positioned(
                 left: 15,
                 right: 15,

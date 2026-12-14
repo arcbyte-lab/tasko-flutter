@@ -9,18 +9,22 @@ import 'package:tasko/shell/nav_bar.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/discussion_screen.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/home_view.dart';
 import 'package:tasko/tasks/screens/media_screen.dart';
 import 'package:tasko/tasks/screens/recurring_screen.dart';
 import 'package:tasko/tasks/tasks_api.dart';
+import 'package:tasko/tasks/widgets/home_calendar.dart';
+
+import '../fixture.dart';
 
 void main() {
   final now = DateTime(2026, 10, 7, 10);
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {TasksApi? tasks}) async {
     tester.view.physicalSize = const Size(393 * 3, 852 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final api = FakeTasksApi(today: now);
+    final api = tasks ?? FakeTasksApi(today: now);
     await tester.pumpWidget(
       // As main.dart: Appearance's choice is read app-wide.
       BlocProvider(
@@ -70,6 +74,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(shows, findsOneWidget, reason: tip);
     }
+  });
+
+  testWidgets('home search with the keyboard open: the results get the '
+      "calendar's and the workbench card's space (v2-B37)", (tester) async {
+    await pump(tester, tasks: fixtureApi(today: now));
+    // The emulator the overflow was seen on: 411 x 846, a 314 high keyboard.
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 2.625;
+    tester.view.viewPadding = const FakeViewPadding(top: 66, bottom: 63);
+    tester.view.padding = const FakeViewPadding(top: 66, bottom: 63);
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byType(SearchPill),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 824);
+    tester.view.padding = const FakeViewPadding(top: 66);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'demo');
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull, reason: 'no overflow');
+    expect(find.byType(HomeCalendar), findsNothing);
+    expect(find.byType(WorkbenchCard), findsNothing);
+    final result = find.text('Prepare the sprint demo').hitTestable();
+    expect(result, findsOneWidget);
+    expect(tester.getBottomLeft(result).dy, lessThan((2220 - 824) / 2.625));
+    expect(
+      tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .widget
+          .focusNode
+          .hasFocus,
+      isTrue,
+      reason: 'typing goes on',
+    );
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeCalendar), findsOneWidget);
+    expect(find.byType(WorkbenchCard), findsOneWidget);
+    expect(find.text('demo'), findsOneWidget, reason: 'the search stays');
   });
 
   testWidgets('the avatar fills blue while Account is open', (tester) async {
