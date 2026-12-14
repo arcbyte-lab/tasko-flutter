@@ -97,7 +97,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('DISCUSSION'));
         await tester.pumpAndSettle();
-        expect(find.text('6 DISCUSSIONS'), findsOneWidget);
+        expect(find.text('7 DISCUSSIONS'), findsOneWidget);
         expect(navDot(tester), isFalse, reason: 'nothing unread');
       });
 

@@ -1645,6 +1645,42 @@
       "hoursAgo": 120,
       "why": "F6: the cancelled project's thread, kept and read-only (0029)",
       "slug": "cm-cancelled"
+    },
+    {
+      "id": 12,
+      "task": 37,
+      "user": 2,
+      "body": "The page as it is now, and the words to translate.",
+      "hoursAgo": 62,
+      "why": "0042: an image and a document in one comment",
+      "slug": "cm-files-mixed"
+    },
+    {
+      "id": 13,
+      "task": 37,
+      "user": 1,
+      "body": "All five screens, in Indonesian.",
+      "hoursAgo": 60,
+      "why": "0042: five images with text: the grid, three across, then two",
+      "slug": "cm-files-five"
+    },
+    {
+      "id": 14,
+      "task": 37,
+      "user": 3,
+      "body": "The glossary we agreed on.",
+      "hoursAgo": 59,
+      "why": "0042: a document with a long file name",
+      "slug": "cm-files-long"
+    },
+    {
+      "id": 15,
+      "task": 37,
+      "user": 1,
+      "body": "",
+      "hoursAgo": 57,
+      "why": "0042: one image and no text, and the last word in its thread: the Discussion list has no text to show",
+      "slug": "cm-files-only"
     }
   ],
   "reads": [
@@ -1687,6 +1723,14 @@
       "hoursAgo": 100,
       "why": "F6: read",
       "slug": "rd-cancelled"
+    },
+    {
+      "id": 6,
+      "user": 1,
+      "task": 37,
+      "hoursAgo": 56,
+      "why": "0042: read, so the thread adds nothing unread",
+      "slug": "rd-files"
     }
   ],
   "attachments": [
@@ -1793,6 +1837,137 @@
       "hoursAgo": 140,
       "why": "F7: the cancelled project's folder, kept in Media (0029)",
       "slug": "at-cancelled"
+    },
+    {
+      "id": 9,
+      "comment": 12,
+      "task": 37,
+      "user": 2,
+      "name": "pricing page now",
+      "sample": "sample-landscape.png",
+      "mime": "image/png",
+      "size": 64000,
+      "width": 1280,
+      "height": 720,
+      "hoursAgo": 62,
+      "why": "0042: a comment's image, named without its extension as uploads are",
+      "slug": "at-cm-page"
+    },
+    {
+      "id": 10,
+      "comment": 12,
+      "task": 37,
+      "user": 2,
+      "name": "words-to-translate.csv",
+      "sample": "sample.csv",
+      "mime": "text/csv",
+      "size": 3200,
+      "hoursAgo": 62,
+      "why": "0042: the document beside it",
+      "slug": "at-cm-words"
+    },
+    {
+      "id": 11,
+      "comment": 13,
+      "task": 37,
+      "user": 1,
+      "name": "pricing top",
+      "sample": "sample-portrait.png",
+      "mime": "image/png",
+      "size": 91000,
+      "width": 720,
+      "height": 1280,
+      "hoursAgo": 60,
+      "why": "0042: 1 of 5 in one comment",
+      "slug": "at-cm-screen-1"
+    },
+    {
+      "id": 12,
+      "comment": 13,
+      "task": 37,
+      "user": 1,
+      "name": "pricing plans",
+      "sample": "sample-portrait.png",
+      "mime": "image/png",
+      "size": 92000,
+      "width": 720,
+      "height": 1280,
+      "hoursAgo": 60,
+      "why": "0042: 2 of 5 in one comment",
+      "slug": "at-cm-screen-2"
+    },
+    {
+      "id": 13,
+      "comment": 13,
+      "task": 37,
+      "user": 1,
+      "name": "pricing table wide",
+      "sample": "sample-landscape.png",
+      "mime": "image/png",
+      "size": 93000,
+      "width": 1280,
+      "height": 720,
+      "hoursAgo": 60,
+      "why": "0042: 3 of 5 in one comment, landscape among portraits",
+      "slug": "at-cm-screen-3"
+    },
+    {
+      "id": 14,
+      "comment": 13,
+      "task": 37,
+      "user": 1,
+      "name": "pricing questions",
+      "sample": "sample-portrait.png",
+      "mime": "image/png",
+      "size": 94000,
+      "width": 720,
+      "height": 1280,
+      "hoursAgo": 60,
+      "why": "0042: 4 of 5 in one comment",
+      "slug": "at-cm-screen-4"
+    },
+    {
+      "id": 15,
+      "comment": 13,
+      "task": 37,
+      "user": 1,
+      "name": "pricing footer",
+      "sample": "sample-portrait.png",
+      "mime": "image/png",
+      "size": 95000,
+      "width": 720,
+      "height": 1280,
+      "hoursAgo": 60,
+      "why": "0042: 5 of 5 in one comment",
+      "slug": "at-cm-screen-5"
+    },
+    {
+      "id": 16,
+      "comment": 14,
+      "task": 37,
+      "user": 3,
+      "name": "Glossary of pricing and subscription terms agreed with the marketing and legal teams, Indonesian and English, second edition.pdf",
+      "sample": "sample.pdf",
+      "mime": "application/pdf",
+      "size": 410000,
+      "hoursAgo": 59,
+      "why": "0042: a long name in a comment",
+      "slug": "at-cm-glossary"
+    },
+    {
+      "id": 17,
+      "comment": 15,
+      "task": 37,
+      "user": 1,
+      "name": "final check",
+      "sample": "sample-landscape.png",
+      "mime": "image/png",
+      "size": 71000,
+      "width": 1280,
+      "height": 720,
+      "hoursAgo": 57,
+      "why": "0042: the only file of a comment with no text",
+      "slug": "at-cm-alone"
     }
   ],
   "recurring": [
