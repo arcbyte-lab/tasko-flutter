@@ -7,6 +7,7 @@ import 'package:tasko/tasks/discussion_cubit.dart';
 import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/http_tasks_api.dart';
+import 'package:tasko/tasks/models.dart';
 
 import '../fixture.dart';
 
@@ -86,6 +87,96 @@ void main() {
       () => api.addComment(api.taskOf('cms-frozen'), 'hello'),
       throwsA(isA<ApiException>().having((e) => e.status, 'status', 409)),
     );
+  });
+
+  test('the seeded comments carry their files (v2-A39)', () async {
+    final comments = (await api.detail(api.taskOf('web-extension'))).comments;
+    expect(
+      [
+        for (final c in comments)
+          (
+            c.author.name,
+            c.files.where((f) => f.type == MediaType.image).length,
+            c.files.where((f) => f.type == MediaType.document).length,
+          ),
+      ],
+      [('Ana', 1, 1), ('Mira', 5, 0), ('Budi', 0, 1), ('Mira', 1, 0)],
+    );
+    expect(comments.last.body, isEmpty);
+    final row = (await api.discussions(query: 'pricing')).discussions.single;
+    expect((row.lastBody, row.lastAuthor.name), ('', 'Mira'));
+  });
+
+  test('a comment of files only goes out, and Media lists them', () async {
+    final task = api.taskOf('web-long');
+    final c = ConversationCubit(api, task);
+    await c.load();
+    await c.send('', const [
+      FileUpload(name: 'new shot.png', bytes: [1, 2]),
+      FileUpload(name: 'list.csv', bytes: [3]),
+    ]);
+    final files = c.state.comments.last.files;
+    expect(files.map((f) => f.name), ['new shot', 'list.csv']);
+    expect(files.map((f) => f.type), [MediaType.image, MediaType.document]);
+    expect(
+      (await api.mediaFiles(task.id)).map((f) => f.name),
+      containsAll(['new shot', 'list.csv']),
+    );
+  });
+
+  test('HTTP sends files as a form, text alone as JSON', () async {
+    final requests = <http.Request>[];
+    final api = HttpTasksApi(
+      'tok',
+      baseUrl: 'https://api.test',
+      client: MockClient((r) async {
+        requests.add(r);
+        return http.Response(
+          jsonEncode({
+            'author': {'id': 1, 'name': 'Mira'},
+            'body': '',
+            'createdAt': '2026-12-14T10:00:00Z',
+            'files': [
+              {
+                'id': 'attachment-9',
+                'source': 'attachment',
+                'name': 'shot',
+                'type': 'image',
+                'size': 12,
+                'mime': 'image/jpeg',
+                'width': 60,
+                'height': 40,
+                'url': 'https://api.test/media/files/attachment-9?sig=x',
+                'uploadedAt': '2026-12-14T10:00:00Z',
+                'uploader': {'id': 1, 'name': 'Mira'},
+              },
+            ],
+          }),
+          201,
+        );
+      }),
+    );
+    const task = Task(id: 5, name: 'x', status: TaskStatus.waiting);
+    final c = await api.addComment(
+      task,
+      'Hello',
+      files: const [
+        FileUpload(name: 'shot.png', bytes: [1, 2]),
+        FileUpload(name: 'a.txt', bytes: [65]),
+      ],
+    );
+    expect((c.files.single.name, c.files.single.width), ('shot', 60));
+    final form = requests.single;
+    expect(form.url.path, '/tasks/5/comments');
+    expect(form.headers['authorization'], 'Bearer tok');
+    expect(form.headers['content-type'], startsWith('multipart/form-data'));
+    final raw = latin1.decode(form.bodyBytes);
+    expect(raw, contains('name="body"'));
+    expect(raw, contains('name="files"; filename="shot.png"'));
+    expect(raw, contains('name="files"; filename="a.txt"'));
+
+    await api.addComment(task, 'Hello');
+    expect(jsonDecode(requests.last.body), {'body': 'Hello'});
   });
 
   test('the list cubit searches and keeps the search', () async {

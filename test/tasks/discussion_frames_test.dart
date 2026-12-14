@@ -183,7 +183,7 @@ void main() {
             place: 'tasko-web',
             state: const ConversationState(loading: false, failed: true),
             now: today,
-            onSend: (_) async {},
+            onSend: (_, _) async {},
             onOpenTask: () {},
             onRetry: () => retried++,
           ),

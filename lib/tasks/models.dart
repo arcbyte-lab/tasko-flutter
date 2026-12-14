@@ -379,11 +379,17 @@ class Comment {
     required this.author,
     required this.body,
     required this.createdAt,
+    this.files = const [],
   });
 
   final User author;
+
+  /// Empty when it carries files only.
   final String body;
   final DateTime createdAt;
+
+  /// In the order they were sent (v2-A38, 0042).
+  final List<MediaFile> files;
 }
 
 /// One row of the Discussion list: a task's comment thread (hifi H13).
@@ -427,15 +433,17 @@ class DiscussionList {
 
 enum ProofReview { waiting, approved, rejected }
 
-/// The largest proof the server takes (v2-A18): checked before sending.
-const proofMaxBytes = 10 * 1024 * 1024;
+/// The largest proof or comment file the server takes (v2-A35): checked
+/// before sending.
+const fileMaxBytes = 10 * 1024 * 1024;
 
 /// The largest profile photo the server takes (v2-A10).
 const photoMaxBytes = 5 * 1024 * 1024;
 
-/// A picked photo or file, sent as an Image or File task's proof (v2-B24).
-class ProofUpload {
-  const ProofUpload({required this.name, required this.bytes});
+/// A picked photo or file, read and ready to send: an Image or File task's
+/// proof (v2-B24), or a comment's file (v2-B35).
+class FileUpload {
+  const FileUpload({required this.name, required this.bytes});
 
   final String name;
   final List<int> bytes;

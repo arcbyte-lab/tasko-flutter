@@ -10,6 +10,7 @@ import '../models.dart';
 import '../task_detail_cubit.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
+import '../upload_rules.dart';
 import '../widgets/pickers.dart' show formatTime;
 import '../widgets/reason_sheets.dart';
 import '../widgets/task_badges.dart';
@@ -161,20 +162,22 @@ class _TaskDetailRoute extends StatelessWidget {
               if (link != null) await cubit.submitProof(link);
               return;
             }
-            // An Image or File task: a photo or any file from the phone (v2-B24).
+            // An Image or File task: a photo or a document from the phone.
+            final image = task.proofRule == ProofKind.image;
             final picked = await FilePicker.pickFile(
-              type: task.proofRule == ProofKind.image
-                  ? FileType.image
-                  : FileType.any,
+              type: image ? FileType.image : FileType.custom,
+              allowedExtensions: image ? null : proofExtensions,
             );
             if (picked == null || !context.mounted) return;
+            final refused = image ? null : proofFileError(picked.name);
+            if (refused != null) return showToast(context, refused);
             try {
               // Read only a file that can be sent; the cubit checks again.
-              if ((await picked.length() ?? 0) > proofMaxBytes) {
+              if ((await picked.length() ?? 0) > fileMaxBytes) {
                 throw const ProofTooLarge();
               }
               await cubit.submitProofFile(
-                ProofUpload(
+                FileUpload(
                   name: picked.name,
                   bytes: await picked.readAsBytes(),
                 ),
@@ -183,6 +186,14 @@ class _TaskDetailRoute extends StatelessWidget {
               if (context.mounted) showToast(context, e.message);
             } on ApiException catch (e) {
               if (context.mounted) showToast(context, e.message);
+            } catch (_) {
+              if (context.mounted) {
+                showToast(
+                  context,
+                  "Couldn't send the proof. Check your connection and try "
+                  'again',
+                );
+              }
             }
           },
           onApprove: cubit.approve,
@@ -303,6 +314,7 @@ class TaskDetailPage extends StatelessWidget {
                 task: state.task,
                 action: state.action,
                 gated: state.gated,
+                uploading: state.uploading,
                 subtasks: detail.subtasks,
                 onStartWorking: onStartWorking,
                 onMarkDone: onMarkDone,
@@ -856,6 +868,7 @@ class _StatusCard extends StatelessWidget {
     required this.task,
     required this.action,
     required this.gated,
+    required this.uploading,
     required this.subtasks,
     required this.onStartWorking,
     required this.onMarkDone,
@@ -867,6 +880,7 @@ class _StatusCard extends StatelessWidget {
   final Task task;
   final DetailAction action;
   final bool gated;
+  final bool uploading;
   final List<Task> subtasks;
   final VoidCallback onStartWorking;
   final VoidCallback onMarkDone;
@@ -910,8 +924,8 @@ class _StatusCard extends StatelessWidget {
         icon: Icons.check,
       ),
       DetailAction.submitProof => button(
-        'Submit proof',
-        waitsOnSubtasks ? null : onSubmitProof,
+        uploading ? 'Sending proof…' : 'Submit proof',
+        waitsOnSubtasks || uploading ? null : onSubmitProof,
         icon: Icons.upload_file_outlined,
       ),
       DetailAction.waitingForReview => button('Waiting for review', null),

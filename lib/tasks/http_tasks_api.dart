@@ -75,8 +75,7 @@ class HttpTasksApi implements TasksApi {
     Object? body,
     bool logOutOn401 = true,
   ]) async {
-    final req = http.Request(method, Uri.parse('$baseUrl$path'))
-      ..headers['authorization'] = 'Bearer $token';
+    final req = http.Request(method, Uri.parse('$baseUrl$path'));
     if (body is List<int>) {
       // An upload: the file itself is the body (v2-A18).
       req.headers['content-type'] = 'application/octet-stream';
@@ -85,6 +84,12 @@ class HttpTasksApi implements TasksApi {
       req.headers['content-type'] = 'application/json';
       req.body = jsonEncode(body);
     }
+    return _run(req, logOutOn401);
+  }
+
+  /// Sends [req] as the viewer and reads the answer.
+  Future<dynamic> _run(http.BaseRequest req, [bool logOutOn401 = true]) async {
+    req.headers['authorization'] = 'Bearer $token';
     final res = await http.Response.fromStream(await _client.send(req));
     if (res.statusCode == 401 && logOutOn401) onUnauthorized?.call();
     final code = _errorCode(res.body);
@@ -150,7 +155,7 @@ class HttpTasksApi implements TasksApi {
       _user(await _send('PUT', '/me/avatar', bytes));
 
   @override
-  Future<Task> uploadProof(Task task, ProofUpload file) async => _task(
+  Future<Task> uploadProof(Task task, FileUpload file) async => _task(
     await _send(
       'POST',
       '${_taskPath(task)}/proof?name=${Uri.encodeQueryComponent(file.name)}',
@@ -269,9 +274,24 @@ class HttpTasksApi implements TasksApi {
       _send('DELETE', '${_taskPath(parent)}/subtasks/${sub.id}', null);
 
   @override
-  Future<Comment> addComment(Task task, String body) async => _comment(
-    await _send('POST', '${_taskPath(task)}/comments', {'body': body}),
-  );
+  Future<Comment> addComment(
+    Task task,
+    String body, {
+    List<FileUpload> files = const [],
+  }) async {
+    final path = '${_taskPath(task)}/comments';
+    if (files.isEmpty) {
+      return _comment(await _send('POST', path, {'body': body}));
+    }
+    final form = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+    if (body.isNotEmpty) form.fields['body'] = body;
+    for (final f in files) {
+      form.files.add(
+        http.MultipartFile.fromBytes('files', f.bytes, filename: f.name),
+      );
+    }
+    return _comment(await _run(form));
+  }
 
   @override
   Future<Task> review(
@@ -541,21 +561,7 @@ class HttpTasksApi implements TasksApi {
   @override
   Future<List<MediaFile>> mediaFiles(int taskId) async {
     final json = await _get('/media/tasks/$taskId/files');
-    return [
-      for (final f in json['files'])
-        MediaFile(
-          id: f['id'] as String,
-          name: f['name'] as String,
-          type: MediaType.values.byName(f['type'] as String),
-          size: f['size'] as int?,
-          mime: f['mime'] as String?,
-          width: f['width'] as int?,
-          height: f['height'] as int?,
-          url: f['url'] as String,
-          uploadedAt: _time(f['uploadedAt']),
-          uploader: _user(f['uploader']),
-        ),
-    ];
+    return [for (final f in json['files']) _file(f)];
   }
 }
 
@@ -634,6 +640,20 @@ Comment _comment(dynamic j) => Comment(
   author: _user(j['author']),
   body: j['body'] as String,
   createdAt: _time(j['createdAt'])!,
+  files: [for (final f in j['files'] ?? const []) _file(f)],
+);
+
+MediaFile _file(dynamic j) => MediaFile(
+  id: j['id'] as String,
+  name: j['name'] as String,
+  type: MediaType.values.byName(j['type'] as String),
+  size: j['size'] as int?,
+  mime: j['mime'] as String?,
+  width: j['width'] as int?,
+  height: j['height'] as int?,
+  url: j['url'] as String,
+  uploadedAt: _time(j['uploadedAt']),
+  uploader: _user(j['uploader']),
 );
 
 Task _task(dynamic j) => Task(
