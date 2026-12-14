@@ -9,7 +9,7 @@ typedef NewMember = ({int userId, String role});
 
 /// What the fakes store for an upload: a proof of the task's kind, with the
 /// file's name and size, at a made-up link.
-Proof fakeUploadedProof(Task task, ProofUpload file, User author) => Proof(
+Proof fakeUploadedProof(Task task, FileUpload file, User author) => Proof(
   url: 'https://files.example/${Uri.encodeComponent(file.name)}',
   author: author,
   createdAt: DateTime.now(),
@@ -17,6 +17,28 @@ Proof fakeUploadedProof(Task task, ProofUpload file, User author) => Proof(
   fileName: file.name,
   size: file.bytes.length,
 );
+
+/// What the fakes store for a comment's files, as the server answers them: an
+/// image loses its extension, as it is kept as a JPEG.
+List<MediaFile> fakeCommentFiles(List<FileUpload> files, User author) => [
+  for (final (i, f) in files.indexed)
+    () {
+      final image = RegExp(
+        r'\.(png|jpe?g|gif|webp)$',
+        caseSensitive: false,
+      ).firstMatch(f.name);
+      return MediaFile(
+        id: 'attachment-new-${DateTime.now().microsecondsSinceEpoch}-$i',
+        name: image == null ? f.name : f.name.substring(0, image.start),
+        type: image == null ? MediaType.document : MediaType.image,
+        size: f.bytes.length,
+        mime: image == null ? null : 'image/jpeg',
+        url: 'https://files.example/${Uri.encodeComponent(f.name)}',
+        uploadedAt: DateTime.now(),
+        uploader: author,
+      );
+    }(),
+];
 
 abstract interface class TasksApi {
   Future<User> me();
@@ -47,7 +69,7 @@ abstract interface class TasksApi {
 
   /// `POST /tasks/:id/proof` (v2-A18): an Image or File task's proof,
   /// uploaded. Moves it to review as [setStatus] does with a link.
-  Future<Task> uploadProof(Task task, ProofUpload file);
+  Future<Task> uploadProof(Task task, FileUpload file);
 
   /// Who a task in [tab] can be assigned to, the current user first.
   Future<List<Member>> membersOf(TaskTab tab);
@@ -84,7 +106,12 @@ abstract interface class TasksApi {
   });
   Future<void> deleteSubtask(Task parent, Task sub);
 
-  Future<Comment> addComment(Task task, String body);
+  /// Text, up to ten [files], or both (v2-A38).
+  Future<Comment> addComment(
+    Task task,
+    String body, {
+    List<FileUpload> files = const [],
+  });
 
   /// A `task_reviews` row: approve → done, reject → in progress.
   Future<Task> review(Task task, {required bool approve, String? reason});
@@ -317,7 +344,7 @@ class FakeTasksApi implements TasksApi {
   }
 
   @override
-  Future<Task> uploadProof(Task task, ProofUpload file) async {
+  Future<Task> uploadProof(Task task, FileUpload file) async {
     final moved = await setStatus(task, TaskStatus.review);
     (_proofs[task.id] ??= []).insert(0, fakeUploadedProof(task, file, _me));
     return moved;
@@ -528,8 +555,17 @@ class FakeTasksApi implements TasksApi {
       _tasks[_tabOf(parent)]!.removeWhere((t) => t.id == sub.id);
 
   @override
-  Future<Comment> addComment(Task task, String body) async {
-    final c = Comment(author: _me, body: body, createdAt: DateTime.now());
+  Future<Comment> addComment(
+    Task task,
+    String body, {
+    List<FileUpload> files = const [],
+  }) async {
+    final c = Comment(
+      author: _me,
+      body: body,
+      createdAt: DateTime.now(),
+      files: fakeCommentFiles(files, _me),
+    );
     (_comments[task.id] ??= []).add(c);
     return c;
   }

@@ -13,6 +13,7 @@ class TaskDetailState {
     this.draftAssignee,
     this.members = const [],
     this.failed = false,
+    this.uploading = false,
   });
 
   final Task task;
@@ -34,6 +35,9 @@ class TaskDetailState {
 
   /// The last load failed: the page shows Retry.
   final bool failed;
+
+  /// A proof is on its way, which takes seconds (v2-A37).
+  final bool uploading;
 
   bool get loading => detail == null && !failed;
 
@@ -87,6 +91,7 @@ class TaskDetailState {
     User? Function()? draftAssignee,
     List<Member>? members,
     bool? failed,
+    bool? uploading,
   }) => TaskDetailState(
     task: task ?? this.task,
     detail: detail ?? this.detail,
@@ -95,6 +100,7 @@ class TaskDetailState {
     draftAssignee: draftAssignee != null ? draftAssignee() : this.draftAssignee,
     members: members ?? this.members,
     failed: failed ?? this.failed,
+    uploading: uploading ?? this.uploading,
   );
 }
 
@@ -197,10 +203,16 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
   /// Uploads a picked photo or file and sends the task to review (v2-B24).
   /// Throws [ProofTooLarge] before sending one over the limit. When the
   /// upload fails, the task stays as it was and the error is rethrown.
-  Future<void> submitProofFile(ProofUpload file) async {
-    if (file.bytes.length > proofMaxBytes) throw const ProofTooLarge();
-    emit(state.copyWith(task: await _api.uploadProof(state.task, file)));
-    await load(); // shows the proof
+  Future<void> submitProofFile(FileUpload file) async {
+    if (file.bytes.length > fileMaxBytes) throw const ProofTooLarge();
+    if (state.uploading) return;
+    emit(state.copyWith(uploading: true));
+    try {
+      emit(state.copyWith(task: await _api.uploadProof(state.task, file)));
+      await load(); // shows the proof
+    } finally {
+      emit(state.copyWith(uploading: false));
+    }
   }
 
   /// Reloads after: the submission shows its decision (v2-A17).
@@ -255,10 +267,13 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
     await load();
   }
 
-  Future<void> addComment(String body) async {
+  Future<void> addComment(
+    String body, [
+    List<FileUpload> files = const [],
+  ]) async {
     final v = body.trim();
-    if (v.isEmpty) return;
-    await _api.addComment(state.task, v);
+    if (v.isEmpty && files.isEmpty) return;
+    await _api.addComment(state.task, v, files: files);
     await load();
   }
 }

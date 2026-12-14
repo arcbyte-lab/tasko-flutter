@@ -4,6 +4,7 @@ import 'models.dart';
 import 'recurring_rules.dart';
 import 'task_rules.dart';
 import 'tasks_api.dart';
+import 'upload_rules.dart';
 
 /// A [TasksApi] whose world is Tasko-API's exported seed variants
 /// (`fixtures/variants.json`, v2-B2): the same cases and the same ids as
@@ -118,6 +119,10 @@ class FixtureTasksApi implements TasksApi {
           author: _user(c['user'] as int),
           body: c['body'] as String,
           createdAt: ago(c),
+          files: [
+            for (final a in listed('attachments'))
+              if (a['comment'] == c['id']) _attachment(a),
+          ],
         ),
       );
     }
@@ -190,6 +195,9 @@ class FixtureTasksApi implements TasksApi {
   final _place = <int, ({int division, int? project})>{};
   final _personal = <int, Task>{};
   final _comments = <int, List<Comment>>{};
+
+  /// Files sent in comments since the fixture was read, for Media.
+  final _sentFiles = <int, List<MediaFile>>{};
   final _proofs = <int, List<Proof>>{};
   final _extensions = <int, DateTime>{};
   final _notifications = <AppNotification>[];
@@ -446,7 +454,7 @@ class FixtureTasksApi implements TasksApi {
   }
 
   @override
-  Future<Task> uploadProof(Task task, ProofUpload file) async {
+  Future<Task> uploadProof(Task task, FileUpload file) async {
     final moved = await setStatus(task, TaskStatus.review);
     (_proofs[task.id] ??= []).insert(
       0,
@@ -654,13 +662,25 @@ class FixtureTasksApi implements TasksApi {
   }
 
   @override
-  Future<Comment> addComment(Task task, String body) async {
+  Future<Comment> addComment(
+    Task task,
+    String body, {
+    List<FileUpload> files = const [],
+  }) async {
     if (!task.personal) _assertTaskOpen(_tasks[task.id] ?? task);
+    if (body.isEmpty && files.isEmpty) {
+      throw const ApiException(400, 'A comment needs text or a file');
+    }
+    if (files.length > commentMaxFiles) {
+      throw const ApiException(400, 'A comment takes 10 files at most');
+    }
     final c = Comment(
       author: _user(_meId),
       body: body,
       createdAt: DateTime.now(),
+      files: fakeCommentFiles(files, _user(_meId)),
     );
+    (_sentFiles[task.id] ??= []).addAll(c.files);
     (_comments[task.id] ??= []).add(c);
     return c;
   }
@@ -1325,29 +1345,29 @@ class FixtureTasksApi implements TasksApi {
     caseSensitive: false,
   );
 
+  MediaFile _attachment(Map<String, dynamic> a) => MediaFile(
+    id: 'attachment-${a['id']}',
+    name: a['name'] as String,
+    type: (a['mime'] as String?)?.startsWith('image/') ?? false
+        ? MediaType.image
+        : MediaType.document,
+    size: a['size'] as int?,
+    mime: a['mime'] as String?,
+    width: a['width'] as int?,
+    height: a['height'] as int?,
+    url: 'https://example.com/media/attachment-${a['id']}',
+    uploadedAt: _now.subtract(Duration(hours: a['hoursAgo'] as int? ?? 0)),
+    uploader: _user(a['user'] as int),
+  );
+
   List<MediaFile> _filesOf(int taskId) {
     final files = <MediaFile>[
       for (final a
           in _json['attachments'] == null
               ? const <Map<String, dynamic>>[]
               : _list('attachments'))
-        if (a['task'] == taskId)
-          MediaFile(
-            id: 'attachment-${a['id']}',
-            name: a['name'] as String,
-            type: (a['mime'] as String?)?.startsWith('image/') ?? false
-                ? MediaType.image
-                : MediaType.document,
-            size: a['size'] as int?,
-            mime: a['mime'] as String?,
-            width: a['width'] as int?,
-            height: a['height'] as int?,
-            url: 'https://example.com/media/attachment-${a['id']}',
-            uploadedAt: _now.subtract(
-              Duration(hours: a['hoursAgo'] as int? ?? 0),
-            ),
-            uploader: _user(a['user'] as int),
-          ),
+        if (a['task'] == taskId) _attachment(a),
+      ...?_sentFiles[taskId],
       for (final (i, p) in (_proofs[taskId] ?? const <Proof>[]).indexed)
         () {
           final link = RegExp(

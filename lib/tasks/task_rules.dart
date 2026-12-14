@@ -126,7 +126,7 @@ class ProofRequired implements Exception {
   const ProofRequired();
 }
 
-/// Thrown before sending a picked proof over `proofMaxBytes` (v2-B24).
+/// Thrown before sending a picked proof over `fileMaxBytes` (v2-B24).
 class ProofTooLarge implements Exception {
   const ProofTooLarge();
 

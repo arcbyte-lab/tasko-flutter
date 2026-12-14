@@ -60,6 +60,12 @@ class ConversationCubit extends Cubit<ConversationState> {
   final TasksApi _api;
   final Task task;
 
+  /// A comment with files takes seconds; the page may be closed by then.
+  @override
+  void emit(ConversationState state) {
+    if (!isClosed) super.emit(state);
+  }
+
   Future<void> load() async {
     if (state.failed) emit(const ConversationState());
     final User me;
@@ -81,10 +87,11 @@ class ConversationCubit extends Cubit<ConversationState> {
     await _api.markDiscussionRead(task);
   }
 
-  Future<void> send(String text) async {
+  /// Throws when it did not go through; the composer keeps what was written.
+  Future<void> send(String text, [List<FileUpload> files = const []]) async {
     final body = text.trim();
-    if (body.isEmpty || state.readOnly) return;
-    final c = await _api.addComment(task, body);
+    if ((body.isEmpty && files.isEmpty) || state.readOnly) return;
+    final c = await _api.addComment(task, body, files: files);
     emit(
       ConversationState(
         comments: [...state.comments, c],

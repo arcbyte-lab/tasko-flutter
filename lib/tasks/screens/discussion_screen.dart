@@ -9,6 +9,7 @@ import '../home_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
+import '../widgets/comment_composer.dart';
 import '../widgets/comment_row.dart';
 import '../../widgets/user_avatar.dart';
 import 'task_detail_page.dart';
@@ -335,7 +336,7 @@ class ConversationView extends StatefulWidget {
   final String place;
   final ConversationState state;
   final DateTime now;
-  final Future<void> Function(String text) onSend;
+  final Future<void> Function(String text, List<FileUpload> files) onSend;
 
   final VoidCallback onOpenTask;
   final VoidCallback? onRetry;
@@ -345,20 +346,6 @@ class ConversationView extends StatefulWidget {
 }
 
 class _ConversationViewState extends State<ConversationView> {
-  final _field = TextEditingController();
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = _field.text;
-    _field.clear();
-    await widget.onSend(text);
-  }
-
   String _day(DateTime d) {
     final today = dateOnly(widget.now);
     final day = dateOnly(d);
@@ -492,50 +479,7 @@ class _ConversationViewState extends State<ConversationView> {
             else if (!widget.state.loading && !widget.state.failed)
               Padding(
                 padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
-                child: Container(
-                  // Text only, no attach button (decision 0035).
-                  padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-                  decoration: BoxDecoration(
-                    color: c.surfaceRaised,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _field,
-                          minLines: 1,
-                          maxLines: 4,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _send(),
-                          style: TextStyle(fontSize: 15, color: c.textStrong),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            border: InputBorder.none,
-                            hintText: 'Write a comment…',
-                            hintStyle: TextStyle(color: c.textSubtle),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        onPressed: _send,
-                        tooltip: 'Send',
-                        style: IconButton.styleFrom(
-                          backgroundColor: c.actionPrimary,
-                          fixedSize: const Size(36, 36),
-                          minimumSize: const Size(36, 36),
-                          padding: EdgeInsets.zero,
-                        ),
-                        icon: Icon(
-                          Icons.send_outlined,
-                          size: 20,
-                          color: c.textOnColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                child: CommentComposer(onSend: widget.onSend),
               ),
           ],
         ),

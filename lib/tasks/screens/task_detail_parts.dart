@@ -6,6 +6,7 @@ import '../../widgets/user_avatar.dart';
 import '../models.dart';
 import '../task_detail_cubit.dart';
 import '../task_rules.dart';
+import '../widgets/comment_composer.dart';
 import '../widgets/pickers.dart';
 
 /// Tapping the reviewer chip: everyone who may decide the task (0040).
@@ -72,35 +73,10 @@ Future<void> showTaskDiscussion(
   ),
 );
 
-class TaskDiscussion extends StatefulWidget {
+class TaskDiscussion extends StatelessWidget {
   const TaskDiscussion({super.key, required this.now});
 
   final DateTime now;
-
-  @override
-  State<TaskDiscussion> createState() => _TaskDiscussionState();
-}
-
-class _TaskDiscussionState extends State<TaskDiscussion> {
-  final _field = TextEditingController();
-  var _sending = false;
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    if (_field.text.trim().isEmpty || _sending) return;
-    setState(() => _sending = true);
-    try {
-      await context.read<TaskDetailCubit>().addComment(_field.text);
-      _field.clear();
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,45 +117,13 @@ class _TaskDiscussionState extends State<TaskDiscussion> {
                       itemCount: comments.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 14),
                       itemBuilder: (_, i) =>
-                          _CommentRow(comments[i], widget.now, state.me?.id),
+                          _CommentRow(comments[i], now, state.me?.id),
                     ),
             ),
             if (write) ...[
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-                decoration: BoxDecoration(
-                  color: c.surfaceRaised,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _field,
-                        minLines: 1,
-                        maxLines: 4,
-                        style: TextStyle(fontSize: 15, color: c.textStrong),
-                        decoration: InputDecoration.collapsed(
-                          hintText: 'Write a comment…',
-                          hintStyle: TextStyle(color: c.textSubtle),
-                        ),
-                      ),
-                    ),
-                    IconButton.filled(
-                      tooltip: 'Send',
-                      onPressed: _sending ? null : _send,
-                      style: IconButton.styleFrom(
-                        backgroundColor: c.actionPrimary,
-                        foregroundColor: c.textOnColor,
-                        fixedSize: const Size(36, 36),
-                        minimumSize: const Size(36, 36),
-                      ),
-                      icon: const Icon(Icons.send, size: 18),
-                    ),
-                  ],
-                ),
+              CommentComposer(
+                onSend: context.read<TaskDetailCubit>().addComment,
               ),
             ],
           ],

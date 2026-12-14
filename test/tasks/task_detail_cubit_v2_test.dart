@@ -62,7 +62,7 @@ void main() {
       final (img, _) = await open('budi', 'web-needs-proof');
       expect(img.state.needsUpload, isTrue);
       await img.submitProofFile(
-        const ProofUpload(name: 'shot.png', bytes: [1, 2, 3]),
+        const FileUpload(name: 'shot.png', bytes: [1, 2, 3]),
       );
       expect(img.state.task.status, TaskStatus.review);
       final p = img.state.detail!.proofs.first;
@@ -73,7 +73,7 @@ void main() {
 
       final (file, _) = await open('ana', 'web-self-review');
       await file.submitProofFile(
-        const ProofUpload(name: 'report.csv', bytes: [4, 5]),
+        const FileUpload(name: 'report.csv', bytes: [4, 5]),
       );
       expect(file.state.task.status, TaskStatus.review);
       expect(file.state.detail!.proofs.first.kind, ProofKind.file);
@@ -87,9 +87,9 @@ void main() {
       final a = _Uploads(fixtureJson(), today: today, viewer: 'budi');
       final c = TaskDetailCubit(a, a.taskOf('web-needs-proof'));
       await c.load();
-      final big = ProofUpload(
+      final big = FileUpload(
         name: 'big.png',
-        bytes: List.filled(proofMaxBytes + 1, 0),
+        bytes: List.filled(fileMaxBytes + 1, 0),
       );
       await expectLater(c.submitProofFile(big), throwsA(isA<ProofTooLarge>()));
       expect(a.sent, 0);
@@ -107,7 +107,7 @@ void main() {
       await c.load();
       final before = c.state.detail!.proofs.length;
       await expectLater(
-        c.submitProofFile(const ProofUpload(name: 'x.png', bytes: [1])),
+        c.submitProofFile(const FileUpload(name: 'x.png', bytes: [1])),
         refused(415),
       );
       expect(a.sent, 1);
@@ -366,7 +366,7 @@ class _Uploads extends FixtureTasksApi {
   int sent = 0;
 
   @override
-  Future<Task> uploadProof(Task task, ProofUpload file) async {
+  Future<Task> uploadProof(Task task, FileUpload file) async {
     sent++;
     if (fail) {
       throw const ApiException(415, "This task's proof must be a JPG or PNG");
