@@ -57,6 +57,34 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('badge fills follow the pen file', (tester) async {
+        await show(
+          tester,
+          const Wrap(
+            children: [
+              PriorityBadge(Priority.medium),
+              StatusBadge(TaskStatus.review),
+            ],
+          ),
+        );
+        Color? fill(String label) =>
+            (tester
+                        .widget<Container>(
+                          find
+                              .ancestor(
+                                of: find.text(label),
+                                matching: find.byType(Container),
+                              )
+                              .first,
+                        )
+                        .decoration!
+                    as BoxDecoration)
+                .color;
+        final dark = mode == 'dark';
+        expect(fill('Medium'), Color(dark ? 0x26F59E0B : 0x80FFFBEB));
+        expect(fill('Under Review'), Color(dark ? 0x26F97316 : 0x80FFF7ED));
+      });
+
       testWidgets('avatars: me, someone, nobody, a long name', (tester) async {
         final mira = await user('mira');
         final ana = await user('ana');
