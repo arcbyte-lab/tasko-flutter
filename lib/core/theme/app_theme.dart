@@ -33,6 +33,10 @@ ThemeData _v2Theme(Brightness brightness, AppColors c) => ThemeData(
     space: 1,
   ),
   iconTheme: IconThemeData(color: c.iconDefault),
+  // The button blue is too dark to read as text on dark.
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(foregroundColor: c.tintBlueText),
+  ),
 );
 
 /// v1 light-theme tokens from modern-minimal.css, in the hex the hifi frames
@@ -48,7 +52,7 @@ abstract final class V1Colors {
   static const secondaryForeground = Color(0xFF4B5563);
   static const accent = Color(0xFFE0F2FE);
   static const accentForeground = Color(0xFF1E3A8A);
-  static const primary = Color(0xFF3B82F6);
+  static const primary = Color(0xFF2563EB);
   static const destructive = Color(0xFFEF4444);
   static const border = Color(0xFFE5E7EB);
   static const controlBorder = Color(0xFFD1D5DB);

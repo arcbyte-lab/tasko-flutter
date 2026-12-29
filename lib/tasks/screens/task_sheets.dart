@@ -242,7 +242,7 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
         _textAction(
           context,
           'Send request',
-          c.actionPrimary,
+          c.tintBlueText,
           ready
               ? () => Navigator.pop(context, (_newDue!, _reason.trim()))
               : null,
@@ -355,7 +355,7 @@ Future<void> showSubmissions(
           _textAction(
             context,
             'Close',
-            c.actionPrimary,
+            c.tintBlueText,
             () => Navigator.pop(context),
           ),
         ],
