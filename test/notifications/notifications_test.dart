@@ -30,6 +30,12 @@ void main() {
     AppNotification row(String id) =>
         cubit.state!.firstWhere((n) => n.id == id);
 
+    test('closed before the answer: nothing is thrown', () async {
+      final marking = cubit.markAllRead();
+      await cubit.close();
+      await expectLater(marking, completes);
+    });
+
     test('Mira’s five, newest first, two unread (v2-A6, v2-B11)', () {
       final list = cubit.state!;
       expect(list.map((n) => n.text), [

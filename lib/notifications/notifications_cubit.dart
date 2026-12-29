@@ -9,6 +9,12 @@ class NotificationsCubit extends Cubit<List<AppNotification>?> {
 
   final TasksApi _api;
 
+  /// The sheet may be closed before an answer comes.
+  @override
+  void emit(List<AppNotification>? state) {
+    if (!isClosed) super.emit(state);
+  }
+
   Future<void> load() async => emit(await _api.notifications());
 
   Future<void> markRead(AppNotification n) async {
