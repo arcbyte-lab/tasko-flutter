@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import 'http_tasks_api.dart' show refusalOf;
 import 'models.dart';
 import 'recurring_rules.dart';
@@ -21,7 +22,8 @@ class RecurringListState {
 
 /// [division]'s recurring tasks. Every member reads them; only a lead gets
 /// `canManage` and the create button (0012; owner, 2026-12-07).
-class RecurringListCubit extends Cubit<RecurringListState> {
+class RecurringListCubit extends Cubit<RecurringListState>
+    with LateAnswers<RecurringListState> {
   RecurringListCubit(this._api, this.division)
     : super(const RecurringListState());
 
@@ -79,7 +81,8 @@ class RecurringDetailState {
   String get deleteMessage => deleteConfirm(detail?.occurrences ?? const []);
 }
 
-class RecurringDetailCubit extends Cubit<RecurringDetailState> {
+class RecurringDetailCubit extends Cubit<RecurringDetailState>
+    with LateAnswers<RecurringDetailState> {
   RecurringDetailCubit(this._api, this.id)
     : super(const RecurringDetailState());
 
@@ -214,7 +217,8 @@ class RecurringFormState {
 
 /// Creates a recurring task in [division], or edits [editing]. A change
 /// applies from the next task (0024). Leads only; the server refuses others.
-class RecurringFormCubit extends Cubit<RecurringFormState> {
+class RecurringFormCubit extends Cubit<RecurringFormState>
+    with LateAnswers<RecurringFormState> {
   RecurringFormCubit(this._api, this.division, {this.editing, DateTime? today})
     : super(
         editing == null

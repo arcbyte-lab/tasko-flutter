@@ -1,19 +1,15 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import '../tasks/models.dart';
 import '../tasks/tasks_api.dart';
 
 /// The notification list; null until loaded.
-class NotificationsCubit extends Cubit<List<AppNotification>?> {
+class NotificationsCubit extends Cubit<List<AppNotification>?>
+    with LateAnswers<List<AppNotification>?> {
   NotificationsCubit(this._api) : super(null);
 
   final TasksApi _api;
-
-  /// The sheet may be closed before an answer comes.
-  @override
-  void emit(List<AppNotification>? state) {
-    if (!isClosed) super.emit(state);
-  }
 
   Future<void> load() async => emit(await _api.notifications());
 

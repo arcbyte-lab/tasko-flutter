@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import 'models.dart';
 import 'tasks_api.dart';
 
@@ -52,7 +53,8 @@ class CreateProjectState {
 /// starting as Member. The creator is the owner, shown locked (0023), and is
 /// never in [CreateProjectState.members]. Done creates it in one call;
 /// [onCreated] gets the new project's tab.
-class CreateProjectCubit extends Cubit<CreateProjectState> {
+class CreateProjectCubit extends Cubit<CreateProjectState>
+    with LateAnswers<CreateProjectState> {
   CreateProjectCubit(
     this._api, {
     required this.divisionId,

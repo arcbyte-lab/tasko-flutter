@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import '../tasks/http_tasks_api.dart' show ApiException;
 import '../tasks/models.dart';
 import '../tasks/tasks_api.dart';
@@ -74,7 +75,7 @@ class ProfileState {
 /// [onEmailChanged] gets the new email. Otherwise [onSaved] gets the new user.
 /// A new photo uploads at once and [onPhotoChanged] gets the user with it,
 /// without leaving the page (v2-B13).
-class ProfileCubit extends Cubit<ProfileState> {
+class ProfileCubit extends Cubit<ProfileState> with LateAnswers<ProfileState> {
   ProfileCubit(
     this._api,
     User user, {
