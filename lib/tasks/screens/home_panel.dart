@@ -14,6 +14,22 @@ import 'home_view.dart';
 import 'project_sheets.dart';
 import 'task_detail_page.dart';
 
+/// The notifications over any tab. True when a project's row was tapped and
+/// Home now shows that project.
+Future<bool> openNotifications(BuildContext context) async {
+  final cubit = context.read<HomeCubit>();
+  final project = await showNotificationsSheet(context);
+  // Someone may have added the viewer to a project (decision 0010).
+  await cubit.reloadTabs();
+  await cubit.reload();
+  if (project == null) return false;
+  final shown = await cubit.showProject(project);
+  if (!shown && context.mounted) {
+    showToast(context, 'You are no longer in that project');
+  }
+  return shown;
+}
+
 /// The create menu (B39), narrowed to what the viewer may do: New Project
 /// for division leads only (0010), New Task, and New Recurring Task for
 /// division leads (0012, 0024).
@@ -238,17 +254,7 @@ class HomePanel extends StatelessWidget {
               createActions: createActions(context, state),
               onHoldProject: (project, chip) =>
                   openProjectMenu(context, state, project, chip),
-              onNotifications: () async {
-                final project = await showNotificationsSheet(context);
-                // Someone may have added the viewer to a project (decision 0010).
-                await cubit.reloadTabs();
-                await cubit.reload();
-                if (project != null &&
-                    !await cubit.showProject(project) &&
-                    context.mounted) {
-                  showToast(context, 'You are no longer in that project');
-                }
-              },
+              onNotifications: () => openNotifications(context),
               onOpen: (task) => _openTask(context, state, task),
             ),
     );

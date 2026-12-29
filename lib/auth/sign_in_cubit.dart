@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/late_answers.dart';
+import '../core/said.dart';
 import '../tasks/http_tasks_api.dart' show ApiException;
 import '../tasks/models.dart';
 import 'auth_api.dart';
@@ -69,9 +70,6 @@ class SignInCubit extends Cubit<SignInState> with LateAnswers<SignInState> {
   static const _resendSeconds = 60;
   static final _nikShape = RegExp(r'^[A-Z]+-[0-9]+$');
 
-  /// How long to wait, in the server's refusal of an early new code.
-  static final _wait = RegExp(r'new code in (\d+) second');
-
   /// What the right code was traded for.
   String? _token;
   Timer? _tick;
@@ -111,9 +109,9 @@ class SignInCubit extends Cubit<SignInState> with LateAnswers<SignInState> {
       try {
         await api.sendCode(to);
       } on ApiException catch (e) {
-        final left = _wait.firstMatch(e.message);
+        final left = waitForCode(e.message);
         if (left == null) rethrow;
-        wait = int.parse(left[1]!);
+        wait = left;
         // The code of a moment ago no longer works: only waiting helps.
         if (state.step == SignInStep.expired) {
           _countDown(wait);
@@ -186,20 +184,12 @@ class SignInCubit extends Cubit<SignInState> with LateAnswers<SignInState> {
       default:
         emit(
           state._with(
-            error: _said[e.message.split('.').first] ?? e.message,
+            error: said(e.message),
             wrong: e.status == 401 || e.status == 422,
           ),
         );
     }
   }
-
-  /// The server's first sentence, in the hi-fi's words.
-  static const _said = {
-    'These credentials do not match our records': 'Credentials invalid',
-    'Incorrect code': 'Incorrect code',
-    'The given password has appeared in a data leak':
-        'This password was found in a data leak. Choose another one.',
-  };
 
   void _countDown(int seconds) {
     _tick?.cancel();

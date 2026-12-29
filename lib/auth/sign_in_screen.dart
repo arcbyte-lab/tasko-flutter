@@ -6,6 +6,8 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart' show fontFamily;
 import '../tasks/models.dart';
 import '../widgets/labeled_field.dart';
+import '../widgets/pill_button.dart';
+import '../widgets/resend_code.dart';
 import 'auth_api.dart';
 import 'sign_in_cubit.dart';
 
@@ -73,7 +75,11 @@ class SignInScreen extends StatelessWidget {
                               title: 'Code expired',
                               subtitle: 'Request a new code to continue.',
                               fields: [
-                                if (state.resendIn > 0) _Resend(state, cubit),
+                                if (state.resendIn > 0)
+                                  ResendCode(
+                                    seconds: state.resendIn,
+                                    onResend: null,
+                                  ),
                                 if (state.error != null) _Refusal(state.error!),
                               ],
                               button: 'Send new code',
@@ -157,24 +163,7 @@ class _Form extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 32),
-        FilledButton(
-          onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(44),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: const StadiumBorder(),
-            backgroundColor: c.actionPrimary,
-            foregroundColor: c.textOnColor,
-            disabledBackgroundColor: c.surfaceRaised,
-            disabledForegroundColor: c.textMuted,
-            textStyle: const TextStyle(
-              fontFamily: fontFamily,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          child: Text(button),
-        ),
+        PillButton(button, onPressed: onPressed),
         const SizedBox(height: 8),
         for (final (label, onTap) in links)
           // 17 of text and 8 above and below: the frame's 16 between them.
@@ -418,42 +407,16 @@ class _VerifyState extends State<_Verify> {
               error: state.error,
               wrong: state.wrong,
             ),
-            _Resend(state, widget.cubit),
+            ResendCode(
+              seconds: state.resendIn,
+              onResend: state.busy ? null : widget.cubit.sendCode,
+            ),
           ],
         ),
       ],
       button: 'Verify',
       onPressed: ready ? _submit : null,
       links: [('No code? Contact HR', null), ('Back', widget.cubit.back)],
-    );
-  }
-}
-
-/// "Resend code in 60 s", then "Resend code" to tap.
-class _Resend extends StatelessWidget {
-  const _Resend(this.state, this.cubit);
-
-  final SignInState state;
-  final SignInCubit cubit;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    if (state.resendIn > 0) {
-      return Text(
-        'Resend code in ${state.resendIn} s',
-        style: TextStyle(fontSize: 12, color: c.textMuted),
-      );
-    }
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: state.busy ? null : cubit.sendCode,
-        child: Text(
-          'Resend code',
-          style: TextStyle(fontSize: 12, color: c.tintBlueText),
-        ),
-      ),
     );
   }
 }

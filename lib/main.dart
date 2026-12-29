@@ -41,7 +41,7 @@ bool toastError(OverlayState? overlay, Object error) {
     ClientException() => "Can't reach the server",
     _ => 'Something went wrong',
   };
-  if (text != null) showToastOn(overlay, text);
+  if (text != null) showToastOn(overlay, text, error: true);
   return true;
 }
 

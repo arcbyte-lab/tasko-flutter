@@ -95,7 +95,6 @@ void main() {
         api,
         await api.me(),
         onSaved: (_) {},
-        onEmailChanged: (_) {},
         onPhotoChanged: (u) => changed = u,
       )..nameChanged('Mira W');
       await c.changePhoto(photo(1200));
@@ -108,12 +107,7 @@ void main() {
 
     test('one over 5 MB is refused before it is read or sent', () async {
       final api = _Photos();
-      final c = ProfileCubit(
-        api,
-        await api.me(),
-        onSaved: (_) {},
-        onEmailChanged: (_) {},
-      );
+      final c = ProfileCubit(api, await api.me(), onSaved: (_) {});
       await c.changePhoto(photo(photoMaxBytes + 1));
       expect((reads, api.sent), (0, 0));
       expect(c.state.photoError, 'The photo must be 5 MB or less');
@@ -125,12 +119,7 @@ void main() {
     tester,
   ) async {
     final api = _Photos(refuse: 415);
-    final cubit = ProfileCubit(
-      api,
-      withPhoto,
-      onSaved: (_) {},
-      onEmailChanged: (_) {},
-    );
+    final cubit = ProfileCubit(api, withPhoto, onSaved: (_) {});
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme,

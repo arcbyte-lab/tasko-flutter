@@ -3,15 +3,36 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'theme/app_theme.dart';
+import 'theme/app_colors.dart';
+
+/// How far a toast moves up to clear the nav bar, and the buttons over it.
+const aboveNavBar = 43.0;
+const aboveButtons = 99.0;
 
 /// A snackbar-looking message drawn above every route. A SnackBar from inside
 /// a modal sheet lands on the Scaffold beneath the sheet, out of sight.
-void showToast(BuildContext context, String text) =>
-    showToastOn(Overlay.of(context, rootOverlay: true), text);
+///
+/// [error]: red, for something that didn't work. [up]: [aboveNavBar] or
+/// [aboveButtons], where the page has them.
+void showToast(
+  BuildContext context,
+  String text, {
+  bool error = false,
+  double up = 0,
+}) => showToastOn(
+  Overlay.of(context, rootOverlay: true),
+  text,
+  error: error,
+  up: up,
+);
 
 /// [showToast] on [overlay], for code with no context below it.
-void showToastOn(OverlayState overlay, String text) {
+void showToastOn(
+  OverlayState overlay,
+  String text, {
+  bool error = false,
+  double up = 0,
+}) {
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (context) => Positioned(
@@ -20,22 +41,44 @@ void showToastOn(OverlayState overlay, String text) {
       // Above the keyboard when it is open, else above the system's bar.
       bottom:
           16 +
+          (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : up) +
           math.max(
             MediaQuery.viewPaddingOf(context).bottom,
             MediaQuery.viewInsetsOf(context).bottom,
           ),
       child: IgnorePointer(
-        child: Material(
-          color: V1Colors.foreground,
-          elevation: 6,
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 15, color: Colors.white),
-            ),
-          ),
+        child: Builder(
+          builder: (context) {
+            final c = AppColors.of(context);
+            return Semantics(
+              liveRegion: true,
+              child: Material(
+                // The red is see-through, so it lies on the page's colour.
+                color: error
+                    ? Color.alphaBlend(c.tintRedBg, c.surfaceBase)
+                    : c.surfaceRaised,
+                elevation: 6,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: error ? c.tintRedBorder : c.borderDefault,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0,
+                      color: error ? c.tintRedText : c.textStrong,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     ),

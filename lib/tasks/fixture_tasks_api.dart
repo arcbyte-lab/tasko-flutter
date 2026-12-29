@@ -345,25 +345,43 @@ class FixtureTasksApi implements TasksApi {
   /// The server's checks (v2-A9). Logins aren't modelled: the app signs out
   /// itself after an email change.
   @override
-  Future<User> updateMe({String? name, String? email}) async {
-    final n = name?.trim();
-    final e = email?.trim();
-    if (n != null && n.isEmpty) {
+  Future<User> rename(String name) async {
+    if (name.trim().isEmpty) {
       throw const ApiException(400, 'the name must not be empty');
     }
-    if (e != null && !isValidEmail(e)) {
-      throw const ApiException(400, 'the email is not a valid address');
+    _name = name.trim();
+    return me();
+  }
+
+  /// The code that [confirmEmail] takes; the real one is in an email.
+  static const emailCode = '481923';
+  String? _newEmail;
+
+  @override
+  Future<void> sendEmailCode(String email) async {
+    if (!isValidEmail(email)) {
+      throw const ApiException(422, 'the email is not a valid address');
     }
     final taken = _list('users').any(
       (u) =>
           u['id'] != _meId &&
-          (u['email'] as String?)?.toLowerCase() == e?.toLowerCase(),
+          (u['email'] as String?)?.toLowerCase() == email.toLowerCase(),
     );
-    if (e != null && taken) {
-      throw const ApiException(409, 'That email is already in use');
+    if (taken) throw const ApiException(409, 'That email is already in use');
+    _newEmail = email;
+  }
+
+  @override
+  Future<User> confirmEmail(String code) async {
+    if (_newEmail == null) {
+      throw const ApiException(
+        410,
+        'That code has expired. Ask for a new one.',
+      );
     }
-    _name = n ?? _name;
-    _email = e ?? _email;
+    if (code != emailCode) throw const ApiException(422, 'Incorrect code.');
+    _email = _newEmail;
+    _newEmail = null;
     return me();
   }
 
@@ -383,10 +401,10 @@ class FixtureTasksApi implements TasksApi {
     if (current != (_passwordChanged ? _password : 'password')) {
       throw const ApiException(401, 'The current password is wrong');
     }
-    if (newPassword.length < 8) {
+    if (newPassword.length < 12) {
       throw const ApiException(
         400,
-        'the new password needs at least 8 characters',
+        'The new password field must be at least 12 characters.',
       );
     }
     if (newPassword == current) {

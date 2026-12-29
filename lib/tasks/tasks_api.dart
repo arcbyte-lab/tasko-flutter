@@ -47,10 +47,16 @@ abstract interface class TasksApi {
   /// login and ends every other. A wrong [current] throws, without logging out.
   Future<void> changePassword(String current, String newPassword);
 
-  /// `PATCH /me` (v2-A9): [name], [email], or both; answers the new user.
-  /// An empty name or a bad email throws 400, a taken email 409. A changed
-  /// email ends every login on the server, this one too (0039).
-  Future<User> updateMe({String? name, String? email});
+  /// `PATCH /me`: a new name; answers the user. An empty one throws 400.
+  Future<User> rename(String name);
+
+  /// `POST /me/email` (v2-A64): has a code emailed to the new address. 409
+  /// when it is taken, 429 when it is too soon for another code.
+  Future<void> sendEmailCode(String email);
+
+  /// `POST /me/email/confirm`: the right code makes the new address the
+  /// user's, and every login stays. 422: wrong; 410: ask for a new one.
+  Future<User> confirmEmail(String code);
 
   /// `PUT /me/avatar` (v2-A10): a JPG or PNG up to 5 MB replaces the
   /// viewer's photo; answers the user with its new link.
@@ -299,8 +305,14 @@ class FakeTasksApi implements TasksApi {
   Future<User> me() async => _me;
 
   @override
-  Future<User> updateMe({String? name, String? email}) async =>
-      User(id: _me.id, name: name ?? _me.name, email: email ?? _me.email);
+  Future<User> rename(String name) async =>
+      User(id: _me.id, name: name, email: _me.email);
+
+  @override
+  Future<void> sendEmailCode(String email) async {}
+
+  @override
+  Future<User> confirmEmail(String code) async => _me;
 
   @override
   Future<User> uploadAvatar(List<int> bytes) async => User(
