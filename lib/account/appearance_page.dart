@@ -80,7 +80,11 @@ class AppearancePage extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(hint, style: small),
+                                Text(
+                                  hint,
+                                  // The subtle grey is too faint on a card.
+                                  style: small.copyWith(color: c.textMuted),
+                                ),
                               ],
                             ),
                           ),
