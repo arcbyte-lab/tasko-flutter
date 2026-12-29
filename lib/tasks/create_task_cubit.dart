@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import 'http_tasks_api.dart' show refusalOf;
 import 'models.dart';
 import 'recurring_rules.dart' show timeOf;
@@ -81,7 +82,8 @@ class CreateTaskState {
 }
 
 /// The draft behind the create sheet. Submits once.
-class CreateTaskCubit extends Cubit<CreateTaskState> {
+class CreateTaskCubit extends Cubit<CreateTaskState>
+    with LateAnswers<CreateTaskState> {
   /// A [repeat] makes Done create a recurring task (F8, 0024).
   CreateTaskCubit(this._api, TaskTab tab, {Repeat? repeat})
     : super(CreateTaskState(tab: tab, repeat: repeat));

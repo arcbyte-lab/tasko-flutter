@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import 'models.dart';
 import 'tasks_api.dart';
 
@@ -73,7 +74,8 @@ mixin _ProjectForm on Cubit<ProjectFormState> {
 /// Edit project (v2-B17, A13): the owner or a PIC changes the name, the
 /// description and the due date of [project], loaded from [info]. Save is on
 /// for a valid change; [onSaved] gets the new Info.
-class EditProjectCubit extends Cubit<ProjectFormState> with _ProjectForm {
+class EditProjectCubit extends Cubit<ProjectFormState>
+    with LateAnswers<ProjectFormState>, _ProjectForm {
   EditProjectCubit(this._api, this.project, this.info, {required this.onSaved})
     : super(
         ProjectFormState(
@@ -117,7 +119,8 @@ class EditProjectCubit extends Cubit<ProjectFormState> with _ProjectForm {
 /// Duplicate project (v2-B17, A14, 0029): a division lead names the copy
 /// (its name and " (copy)" to start), may describe it and date it, and picks what
 /// comes along. [onCreated] gets the copy's tab.
-class DuplicateProjectCubit extends Cubit<ProjectFormState> with _ProjectForm {
+class DuplicateProjectCubit extends Cubit<ProjectFormState>
+    with LateAnswers<ProjectFormState>, _ProjectForm {
   DuplicateProjectCubit(this._api, this.project, {required this.onCreated})
     : super(ProjectFormState(name: '${project.name} (copy)'));
 

@@ -119,6 +119,31 @@ void main() {
     expect(find.text('demo'), findsOneWidget, reason: 'the search stays');
   });
 
+  testWidgets('a search kept while another tab was open is still in its box', (
+    tester,
+  ) async {
+    await pump(tester, tasks: fixtureApi(today: now));
+    final field = find.widgetWithText(TextField, 'Search tasks');
+    await tester.enterText(field, 'demo');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Media'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+
+    // The list is still filtered, so the box has to say by what.
+    expect(find.text('Fix the broken sign-up link'), findsNothing);
+    expect(find.text('demo'), findsOneWidget);
+
+    await tester.enterText(field, '');
+    await tester.pumpAndSettle();
+    expect(find.text('demo'), findsNothing);
+    expect(
+      find.text('Fix the broken sign-up link', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the avatar fills blue while Account is open', (tester) async {
     await pump(tester);
     CircleAvatar avatar() => tester.widget<CircleAvatar>(

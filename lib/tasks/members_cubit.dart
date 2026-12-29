@@ -1,11 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import 'models.dart';
 import 'tasks_api.dart';
 
 /// A project's members; null until loaded. Every change reloads the list,
 /// so it shows what the server kept (arcbyte decision 0010).
-class MembersCubit extends Cubit<List<Member>?> {
+class MembersCubit extends Cubit<List<Member>?>
+    with LateAnswers<List<Member>?> {
   MembersCubit(this._api, this.tab) : super(null);
 
   final TasksApi _api;

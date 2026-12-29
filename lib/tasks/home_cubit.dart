@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/late_answers.dart';
 import 'models.dart';
 import 'task_rules.dart';
 import 'tasks_api.dart';
@@ -252,7 +253,7 @@ class HomeState {
   );
 }
 
-class HomeCubit extends Cubit<HomeState> {
+class HomeCubit extends Cubit<HomeState> with LateAnswers<HomeState> {
   HomeCubit(this._api, {DateTime Function() now = DateTime.now})
     : super(_initial(now()));
 

@@ -1,39 +1,49 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart'
+    show FlutterSecureStorage;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tasko/main.dart' as app;
-import 'package:tasko/tasks/http_tasks_api.dart';
-import 'package:tasko/tasks/widgets/pickers.dart';
+import 'package:tasko/tasks/widgets/home_calendar.dart';
 import 'package:tasko/tasks/widgets/task_row.dart';
 
-/// Manual smoke test: drives the real app on a phone against the live
-/// Tasko-API and its seed data (Tasko-API's seed.sql + cases.sql). CI does
+/// The phone check (v2-B41): drives the real app on a phone or emulator
+/// against a real tasko-app server, with the test data they share. CI does
 /// not run it (`flutter test` reads only test/).
 ///
-///   flutter test integration_test/live_test.dart -d DEVICE_ID
+/// In tasko-app, on a database that may be emptied:
 ///
-/// It ticks, reviews and comments on live tasks, so start from a fresh seed
-/// and reseed after every run, from Tasko-API:
+///   php artisan tasko:seed-variants --fresh
+///   php artisan serve
 ///
-///   npx wrangler d1 execute DB --remote --file seed/seed.sql -y
-///   npx wrangler d1 execute DB --remote --file seed/cases.sql -y
+/// Then, from here:
 ///
-/// Or against a local Tasko-API, leaving the live data alone. From
-/// Tasko-API, seed the local D1 the same way (`--local` for `--remote`),
-/// then `npx wrangler dev --local --port 8787`; over USB,
-/// `adb reverse tcp:8787 tcp:8787`; and add
-/// `--dart-define=API_URL=http://localhost:8787` to the command above.
+///   adb reverse tcp:8000 tcp:8000
+///   flutter test integration_test/live_test.dart -d DEVICE_ID \
+///     --dart-define=API_URL=http://localhost:8000/api/v2
+///
+/// It creates, sends and reviews tasks, so seed again before every run. The
+/// server needs Google Drive, or a folder in its place, for the step with
+/// files. Each step prints PASS or FAIL, and one failure doesn't stop the
+/// rest.
 ///
 /// A refused change (409, 422) can't be checked here: the harness fails the
-/// test on the unhandled error before the app's toast handler sees it. Try
-/// one by hand, e.g. a second extension request on "Document VPN setup".
+/// test on the unhandled error before the app's toast handler sees it.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  final results = <String>[];
+  // `tasko:seed-variants`: one password, and a NIK for each id.
+  const password = 'tasko-test-data';
+  const mira = 'UJI-0001'; // owner of tasko-web, plain member of tech
+  const ana = 'UJI-0002'; // admin of tech
+  const budi = 'UJI-0003'; // plain member of both
 
-  testWidgets('live walkthrough', (tester) async {
+  final failed = <String>[];
+
+  testWidgets('phone check', (tester) async {
     /// Pumps until [finder] shows (or, with [gone], stops showing), for real
     /// network round trips.
     Future<void> waitFor(
@@ -49,463 +59,284 @@ void main() {
       throw TestFailure('timed out waiting for $finder${gone ? ' to go' : ''}');
     }
 
+    /// Lets a sheet or page finish moving, so the next tap lands.
     Future<void> settle() async {
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 200));
-      }
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> step(String name, Future<void> Function() body) async {
-      try {
-        await body();
-        results.add('PASS $name');
-      } catch (e) {
-        results.add('FAIL $name: ${e.toString().split('\n').first}');
-        // Back to home for the next step: close any sheet or page.
-        final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
-        nav.popUntil((r) => r.isFirst);
-        await settle();
-      }
-      // ignore: avoid_print
-      print(results.last);
-    }
-
-    Future<void> logIn(String email) async {
-      await tester.enterText(find.byType(TextField).at(0), email);
-      await tester.enterText(find.byType(TextField).at(1), 'password');
-      await tester.tap(find.text('Log in'));
-      await settle();
-    }
-
-    Future<void> logOut() async {
-      await tester.tap(find.byTooltip('Account'));
-      await settle();
-      await tester.tap(find.text('log out'));
-      await waitFor(find.text('Log in'));
-      await settle();
-    }
-
-    Future<void> openTab(String name) async {
-      final tab = find.text(name).first;
-      await tester.ensureVisible(tab);
-      await tester.tap(tab);
-      await settle();
-    }
-
-    Finder list() => find
-        .descendant(
-          of: find.byType(ListView).hitTestable(),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-
-    Future<void> scrollTo(Finder f) async {
-      await tester.drag(list(), const Offset(0, 3000));
-      await settle();
-      await tester.scrollUntilVisible(f, 150, scrollable: list());
-      await settle();
-    }
-
-    Future<void> openTask(String tab, String name) async {
-      await openTab(tab);
-      await scrollTo(find.text(name));
-      await tester.tap(find.text(name));
-      await waitFor(find.text('priority'));
-      await settle();
-    }
-
-    Future<void> closeSheet() async {
-      await tester.tapAt(const Offset(200, 30)); // the scrim
-      await settle();
-    }
-
-    Finder button(String label) => find.ancestor(
-      of: find.text(label),
-      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-    );
-
-    // Start logged out: a token left from before a reseed is a 401, which
-    // the harness would count as a failure.
-    await const FlutterSecureStorage().deleteAll();
-    app.main();
-    for (var i = 0; i < 100; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-      if (find.text('Log in').evaluate().isNotEmpty ||
-          find.byTooltip('Account').evaluate().isNotEmpty) {
-        break;
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 125));
       }
     }
-    await settle();
-    if (find.byTooltip('Account').evaluate().isNotEmpty) await logOut();
 
-    await step('wrong password shows the server message', () async {
-      await tester.enterText(find.byType(TextField).at(0), 'mira@arcbyte.dev');
-      await tester.enterText(find.byType(TextField).at(1), 'nope');
-      await tester.tap(find.text('Log in'));
-      await waitFor(find.text('Invalid email or password'));
-    });
-
-    await step('Mira logs in and sees my tasks, then her eight tabs', () async {
-      await logIn('mira@arcbyte.dev');
-      await waitFor(find.text('HOME'));
-      for (final t in [
-        'my tasks',
-        'private',
-        'tech',
-        'ops',
-        'tasko-app',
-        'tasko-web',
-        'ops-site',
-        'ops-wiki',
-        'contracts',
-      ]) {
-        expect(find.text(t), findsWidgets, reason: t);
-      }
-      for (final t in ['legal', 'old', 'old-site', 'archived-app']) {
-        expect(find.text(t), findsNothing, reason: t);
-      }
-    });
-
-    await step('each tab loads its tasks', () async {
-      for (final (tab, task) in [
-        ('private', 'Call the bank'),
-        ('tech', 'Renew SSL certificate'),
-        ('ops', 'Restock printer paper'),
-        ('tasko-web', 'Fix login redirect'),
-        ('contracts', 'Review NDA template'),
-      ]) {
-        await openTab(tab);
-        await scrollTo(find.text(task));
-        expect(find.text(task), findsOneWidget, reason: tab);
-      }
-    });
-
-    await step('ticking a plain task moves it to completed', () async {
-      await openTab('tasko-app');
-      await scrollTo(find.text('Draft API contract'));
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(TaskRow, 'Draft API contract'),
-          matching: find.byType(InkResponse),
-        ),
-      );
+    Future<void> tap(Finder finder) async {
+      await waitFor(finder);
       await settle();
-      await scrollTo(find.textContaining('completed ('));
-      expect(find.text('Draft API contract'), findsNothing);
-    });
-
-    await step('ticking a proof task asks for a link, then sends it', () async {
-      await openTab('ops-site');
-      await scrollTo(find.text('Survey the new site'));
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(TaskRow, 'Survey the new site'),
-          matching: find.byType(InkResponse),
-        ),
-      );
-      await waitFor(find.text('send for review'));
-      await tester.enterText(
-        find.byType(TextField).last,
-        'https://photos.example.com/site-survey.jpg',
-      );
-      await tester.pump();
-      await tester.tap(find.text('send for review'));
+      await tester.tap(finder.last);
       await settle();
-      expect(find.text('send for review'), findsNothing);
-      await tester.tap(find.text('Survey the new site'));
-      await waitFor(find.text('https://photos.example.com/site-survey.jpg'));
-      expect(find.text('review'), findsWidgets);
-      await closeSheet();
-    });
+    }
 
-    await step(
-      'the latest proof shows; a reviewer rejects with a reason',
-      () async {
-        await openTask('ops-site', 'Install wifi');
-        await waitFor(
-          find.text('https://photos.example.com/wifi-second-try.jpg'),
-        );
-        expect(find.text('Hadi'), findsWidgets); // inactive assignee
-        await tester.tap(button('reject'));
-        await settle();
-        await tester.enterText(find.byType(TextField).last, 'Still no router');
-        await tester.pump();
-        await tester.tap(button('reject').last);
-        await settle();
-        expect(find.text('in progress'), findsWidgets);
-        await closeSheet();
-      },
-    );
-
-    await step('a division supervisor approves', () async {
-      await openTask('ops', 'Check fire extinguishers');
-      await tester.tap(button('approve'));
-      await settle();
-      await waitFor(find.textContaining('done ·'));
-      await closeSheet();
-    });
-
-    await step(
-      'a member sees no review buttons where she does not review',
-      () async {
-        await openTask('ops-wiki', 'Write onboarding wiki');
-        expect(find.text('approve'), findsNothing);
-        await closeSheet();
-      },
-    );
-
-    await step('comments: deleted hidden, new one appears', () async {
-      await openTask('ops-site', 'Move furniture');
-      await tester.tap(find.text('Discussion'));
-      await settle();
-      expect(find.text('Deleted, so it never shows.'), findsNothing);
-      expect(find.text('Comment from Hadi, now inactive.'), findsOneWidget);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'write a comment…'),
-        'Device check',
-      );
-      await tester.tap(find.byTooltip('Send'));
-      await waitFor(find.text('Device check'));
-      await closeSheet();
-    });
-
-    await step('"start working" moves a task to in progress (0008)', () async {
-      await openTask('tasko-app', 'Port theme tokens');
-      await tester.tap(button('start working'));
-      await waitFor(button('mark done'));
-      expect(find.text('in progress'), findsWidgets);
-      await closeSheet();
-    });
-
-    await step('create a personal task', () async {
-      await openTab('private');
-      await tester.tap(find.byTooltip('New task'));
-      await settle();
-      await tester.enterText(find.byType(TextField).first, 'Device test task');
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'done'));
-      await settle();
-      await scrollTo(find.text('Device test task'));
-    });
-
-    await step('notifications: "Someone", then mark all read', () async {
-      await tester.tap(find.byTooltip('Notifications, unread'));
-      await waitFor(find.text('Someone assigned you Review NDA template'));
-      await tester.tap(find.text('mark all read'));
-      await settle();
-      await tester.pageBack();
-      await settle();
-      expect(find.byTooltip('Notifications'), findsOneWidget);
-    });
-
-    // Projects and members (arcbyte decision 0010). Mira supervises ops.
-    await step('a division lead creates a project', () async {
-      await tester.ensureVisible(find.byTooltip('New project'));
-      await tester.tap(find.byTooltip('New project'));
-      await settle();
-      expect(find.byTooltip('Division'), findsNothing); // ops is her only one
-      await tester.enterText(find.byType(TextField).last, 'Device project');
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'done'));
-      await waitFor(find.byTooltip('Members'));
-      expect(find.text('Device project'), findsWidgets);
-    });
-
-    await step('the owner adds Budi from the user search', () async {
-      await tester.tap(find.byTooltip('Members'));
-      await waitFor(find.text('add member'));
-      await tester.tap(find.text('add member'));
-      await settle();
-      await tester.enterText(find.byType(TextField).last, 'budi');
-      final budi = find.descendant(
-        of: find.byType(UserSearchPicker),
-        matching: find.text('Budi'),
-      );
-      await waitFor(budi);
-      await tester.tap(budi);
-      await tester.pump();
-      await tester.tap(find.text('done'));
-      await waitFor(find.text('Budi'));
-    });
-
-    await step('the owner makes Budi a viewer', () async {
-      // The viewer's own row comes first, so Budi's menu is the last.
-      await tester.tap(find.byTooltip('Member options').last);
-      await settle();
-      await tester.tap(find.text('make viewer'));
-      await waitFor(find.text('viewer'));
-      await tester.pageBack();
-      await settle();
-    });
-
-    await step('a plain member leaves a project; its tab goes', () async {
-      await openTab('tasko-app');
-      await tester.tap(find.byTooltip('Members'));
-      await waitFor(find.byTooltip('Member options'));
-      expect(find.text('add member'), findsNothing);
-      expect(find.byTooltip('Member options'), findsOneWidget); // her own row
-      await tester.tap(find.byTooltip('Member options'));
-      await settle();
-      await tester.tap(find.text('leave project'));
-      await waitFor(find.text('tasko-app'), gone: true);
-      expect(find.text('tasko-web'), findsWidgets);
-    });
-
-    await step('log out returns to login', logOut);
-
-    await step('Budi sees the project and why', () async {
-      await logIn('budi@arcbyte.dev');
-      await waitFor(find.text('Device project'));
-      await tester.tap(find.byTooltip('Notifications, unread'));
-      await waitFor(find.text('Mira added you to Device project'));
-      await tester.pageBack();
-      await settle();
-    });
-
-    await step('a project he is added to meanwhile shows after '
-        'notifications', () async {
-      await tester.tap(
-        find.byWidgetPredicate(
-          (w) =>
-              w is IconButton && (w.tooltip ?? '').startsWith('Notifications'),
-        ),
-      );
-      await settle();
-      // Mira, from elsewhere, while Budi reads his notifications.
-      final (token, _) = await login('mira@arcbyte.dev', 'password');
-      final mira = HttpTasksApi(token);
-      await mira.addMember(await mira.createProject(2, 'Second project'), 3);
-      await tester.pageBack();
-      await waitFor(find.text('Second project'));
-      await logOut();
-    });
-
-    // Repeating tasks (arcbyte decision 0012). Ana is tech's admin; Mira is
-    // a plain member there.
-    await step('a division lead sets up a repeat', () async {
-      await logIn('ana@arcbyte.dev');
-      await waitFor(find.text('HOME'));
-      await openTask('tech', 'Renew SSL certificate');
-      await tester.tap(find.text('repeat'));
-      // A new rule: the screen has no "stop repeating" yet.
-      await waitFor(find.widgetWithText(TextButton, 'done'));
-      await tester.tap(find.widgetWithText(TextButton, 'done'));
-      // The Repeat screen's own summary says "every week" too: wait for it
-      // to go, so the next tap lands on the sheet's scrim.
-      await waitFor(find.widgetWithText(TextButton, 'done'), gone: true);
-      await waitFor(find.textContaining('every week'));
-      await settle();
-      await closeSheet();
-    });
-
-    await step(
-      'the repeat icon opens the repeating view and its history',
-      () async {
-        // Only once the detail sheet has gone can the icon take the tap.
-        final icon = find.byTooltip('Repeating').hitTestable();
-        await waitFor(icon);
-        await tester.tap(icon);
-        await waitFor(find.text('tech repeating'));
-        await waitFor(find.text('Renew SSL certificate').last);
-        await tester.tap(find.text('Renew SSL certificate').last);
-        await waitFor(find.text('OCCURRENCES'));
-        expect(
-          find.textContaining('creates a new task every week'),
-          findsWidgets,
-        );
-        expect(find.text('waiting'), findsWidgets);
-        // Two pages deep: pageBack would see two back buttons mid-transition.
-        tester
-            .state<NavigatorState>(find.byType(Navigator).first)
-            .popUntil((r) => r.isFirst);
-        await settle();
-        await logOut();
-      },
-    );
-
-    await step('a member sees no repeat icon and a read-only rule', () async {
-      await logIn('mira@arcbyte.dev');
-      await waitFor(find.text('HOME'));
-      await openTab('tech');
-      expect(find.byTooltip('Repeating'), findsNothing);
-      await openTask('tech', 'Renew SSL certificate');
-      expect(find.textContaining('every week'), findsOneWidget);
-      await tester.tap(find.text('repeat'));
-      await settle();
-      expect(find.text('stop repeating'), findsNothing);
-      await closeSheet();
-      await logOut();
-    });
-
-    // Activity logs (arcbyte decision 0014). Ana's repeat above is a
-    // `repeat.set` row in tech's log.
+    /// Back to Home, from any page or sheet.
     Future<void> home() async {
       tester
           .state<NavigatorState>(find.byType(Navigator).first)
           .popUntil((r) => r.isFirst);
       await settle();
+      await tap(find.byTooltip('Home'));
     }
 
-    await step('a lead opens the division log, then a task from it', () async {
-      await logIn('ana@arcbyte.dev');
+    Future<void> step(String name, Future<void> Function() body) async {
+      final watch = Stopwatch()..start();
+      try {
+        await body();
+        debugPrint('PASS $name (${watch.elapsed.inSeconds} s)');
+      } catch (e) {
+        failed.add(name);
+        debugPrint('FAIL $name: ${e.toString().split('\n').first}');
+        final shown = find.byType(Text).hitTestable().evaluate();
+        debugPrint(
+          '  on screen: ${shown.map((t) => (t.widget as Text).data).nonNulls.join(' | ')}',
+        );
+        await home().catchError((_) {});
+      }
+    }
+
+    Finder field(String hint) => find.widgetWithText(TextField, hint);
+
+    Future<void> signIn(String nik, [String secret = password]) async {
+      await waitFor(find.text('Log in'));
+      await tester.enterText(find.byType(TextField).at(0), nik);
+      await tester.enterText(find.byType(TextField).at(1), secret);
+      await tap(find.text('Log in'));
+    }
+
+    Future<void> signOut() async {
+      await home();
+      await tap(find.byTooltip('Account'));
+      await tap(find.text('Log out'));
+      await waitFor(find.text('Log in'));
+    }
+
+    Future<void> switchTo(String nik) async {
+      await signOut();
+      await signIn(nik);
       await waitFor(find.text('HOME'));
-      await openTab('tech');
-      final icon = find.byTooltip('Activity').hitTestable();
-      await waitFor(icon);
-      await tester.tap(icon);
-      await waitFor(find.text('tech activity'));
-      final row = find.textContaining('Ana made Renew SSL certificate repeat');
-      await waitFor(row);
-      await tester.tap(row.first);
-      await waitFor(find.text('priority'));
+    }
+
+    /// Opens a task from Home's search.
+    Future<void> openTask(String name) async {
+      await home();
+      await waitFor(find.byType(HomeCalendar)); // Home is loading before
+      // As the keyboard hands it over. `enterText` reaches this box only the
+      // first time on a real device.
+      tester
+          .state<EditableTextState>(
+            find.descendant(
+              of: field('Search tasks'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .userUpdateTextEditingValue(
+            TextEditingValue(text: name),
+            SelectionChangedCause.keyboard,
+          );
+      await waitFor(find.widgetWithText(TaskRow, name));
+      await tap(find.widgetWithText(TaskRow, name));
+      await waitFor(find.byTooltip('Discussion'));
+    }
+
+    // Start signed out: a token left from before a reseed is a 401, which
+    // the harness would count as a failure.
+    await const FlutterSecureStorage().deleteAll();
+    app.main();
+    await waitFor(find.text('Log in'), seconds: 40);
+
+    await step('a wrong password is refused', () async {
+      await signIn(mira, 'nope');
+      await waitFor(find.textContaining('credentials do not match'));
+    });
+
+    await step('Mira signs in and sees her projects', () async {
+      await signIn(mira);
+      await waitFor(find.text('HOME'));
+      await waitFor(find.text('tasko-web'));
+      expect(find.text('tasko-app'), findsWidgets);
+      // She isn't in it; and a cancelled project leaves Home (0029).
+      expect(find.text('brand-refresh'), findsNothing);
+      expect(find.text('legacy-cms'), findsNothing);
+    });
+
+    await step('a chip shows only its own tasks', () async {
+      await tap(find.text('tasko-web'));
+      await waitFor(find.byType(TaskRow));
+      expect(find.textContaining('tasko-web · '), findsWidgets);
+      expect(find.textContaining('tech · '), findsNothing);
+      await tap(find.text('All Tasks'));
+    });
+
+    await step('a task with no proof rule: start it, then done', () async {
+      await openTask('Write onboarding copy');
+      await tap(find.text('Start Working'));
+      await tap(find.text('Mark done'));
+      await waitFor(find.text('Mark done'), gone: true);
       await home();
     });
 
-    await step('the task log, from Task Detail’s menu', () async {
-      await openTask('tech', 'Renew SSL certificate');
-      await tester.tap(find.byTooltip('History'));
-      await waitFor(find.text('Renew SSL certificate activity'));
-      await waitFor(find.textContaining('Ana made it repeat'));
-      await home();
-    });
+    const link = 'https://example.com/phone-check';
+    const made = 'Phone check task';
 
-    await step('the assignee picker opens in Task Detail', () async {
-      await openTask('tech', 'Renew SSL certificate');
-      await tester.tap(find.text('assignee'));
+    await step('Mira gives Budi a task that needs a link', () async {
+      await home();
+      await tap(find.text('tasko-web'));
+      await tap(find.byTooltip('Create'));
+      await tap(find.text('New Task'));
+      await tester.enterText(field('New task'), made);
+      await tap(find.byTooltip('Assignee'));
+      await tap(find.text('Budi'));
+      await tap(find.text('Done'));
+      await tap(find.byTooltip('Proof'));
+      await tap(find.text('URL link'));
+      await tap(find.text('Done')); // the picker's
+      await tap(find.text('Done')); // the sheet's
+      await waitFor(field('New task'), gone: true);
+      await openTask(made);
       await waitFor(find.text('Budi'));
+    });
+
+    Future<void> sendLink() async {
+      await tap(find.text('Submit proof'));
+      await tester.enterText(find.byType(TextField).last, link);
+      await tap(find.text('send for review'));
+      await waitFor(find.text('Waiting for review'));
+    }
+
+    await step('Budi starts it and sends the link', () async {
+      await switchTo(budi);
+      await openTask(made);
+      await tap(find.text('Start Working'));
+      await sendLink();
+    });
+
+    await step('Mira rejects it with a reason', () async {
+      await switchTo(mira);
+      await openTask(made);
+      await tap(find.text('Reject'));
+      await tester.enterText(find.byType(TextField).last, 'Wrong page');
+      await tap(find.text('reject'));
+      await waitFor(find.text('Approve'), gone: true);
+    });
+
+    await step('Budi sees why, and sends it again', () async {
+      await switchTo(budi);
+      await openTask(made);
+      await tap(find.byTooltip('Submitted proofs'));
+      await waitFor(find.textContaining('Wrong page'));
+      await openTask(made);
+      await sendLink();
+    });
+
+    await step('Mira approves it', () async {
+      await switchTo(mira);
+      await openTask(made);
+      await tap(find.text('Approve'));
+      await waitFor(find.text('Approve'), gone: true);
+    });
+
+    await step('a comment keeps both of its files', () async {
+      FilePickerPlatform.instance = _Picker([
+        _Picked('first note.txt', 'The first file of the phone check.'),
+        _Picked('second note.txt', 'The second file of the phone check.'),
+      ]);
+      await openTask('Prepare the sprint demo'); // no comments yet
+      await tap(find.byTooltip('Discussion'));
+      await tap(find.byTooltip('Attach files'));
+      await tester.enterText(field('Write a comment…'), 'Two notes');
+      await tap(find.byTooltip('Send'));
+      await waitFor(find.text('DISCUSSION · 1'), seconds: 60);
+      await waitFor(find.text('first note.txt'));
+      expect(find.text('second note.txt'), findsOneWidget);
+    });
+
+    await step('her notifications open, and are marked read', () async {
       await home();
-    });
-
-    await step('my activity, and a member has no log icon', () async {
-      await tester.tap(find.byTooltip('Account'));
-      await settle();
-      await tester.tap(find.text('my activity'));
-      await waitFor(find.text('Ana activity'));
-      await waitFor(find.textContaining('Ana made Renew SSL certificate'));
+      await tap(find.byTooltip('Notifications, unread'));
+      await waitFor(find.text('NOTIFICATIONS'));
+      await tap(find.text('Mark all read'));
       await home();
-      await logOut();
-      await logIn('mira@arcbyte.dev');
-      await waitFor(find.text('HOME'));
-      await openTab('tech');
-      expect(find.byTooltip('Activity'), findsNothing);
-      await logOut();
+      await waitFor(find.byTooltip('Notifications'));
     });
 
-    await step('an inactive user cannot log in', () async {
-      await logIn('hadi@arcbyte.dev');
-      await waitFor(find.text('Invalid email or password'));
+    await step('a plain member can’t make a recurring task', () async {
+      await tap(find.byTooltip('Recurring'));
+      await waitFor(find.text('Standup notes'));
+      expect(find.byTooltip('Create'), findsNothing);
     });
 
-    await step('a user with no team sees only private', () async {
-      await logIn('indah@arcbyte.dev');
-      await waitFor(find.text('Ask HR which team I join'));
-      expect(find.text('tech'), findsNothing);
-      await logOut();
+    await step('Ana makes one, and it is listed', () async {
+      await switchTo(ana);
+      await tap(find.byTooltip('Recurring'));
+      await tap(find.byTooltip('Create'));
+      await tap(find.text('New Recurring Task'));
+      await tester.enterText(field('New recurring task'), 'Phone check weekly');
+      await tap(find.text('Done'));
+      await waitFor(field('New recurring task'), gone: true);
+      await tester.scrollUntilVisible(
+        find.text('Phone check weekly'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).hitTestable(),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
     });
 
-    // ignore: avoid_print
-    print('RESULTS\n${results.join('\n')}');
-    expect(results.where((r) => r.startsWith('FAIL')), isEmpty);
+    await step('signing out returns to the sign-in screen', signOut);
+
+    expect(failed, isEmpty);
   });
+}
+
+/// Stands in for the phone's own file picker, which a test can't tap.
+class _Picker extends FilePickerPlatform {
+  _Picker(this.files);
+
+  final List<PlatformFile> files;
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => files;
+}
+
+/// A small text file, held in memory. Only what the composer reads is here.
+final class _Picked extends PlatformFile {
+  _Picked(this.name, String text) : _bytes = Uint8List.fromList(text.codeUnits);
+
+  @override
+  final String name;
+  final Uint8List _bytes;
+
+  @override
+  Uri get uri => Uri(scheme: 'memory', path: name);
+
+  @override
+  int lengthSync() => _bytes.length;
+
+  @override
+  Future<int> length() async => _bytes.length;
+
+  @override
+  Future<Uint8List> readAsBytes() async => _bytes;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

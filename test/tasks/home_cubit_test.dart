@@ -29,6 +29,12 @@ void main() {
       if (!t.personal) ?slugOf[t.id],
   };
 
+  test('signed out while Home reloads: nothing is thrown', () async {
+    final reloading = cubit.reload();
+    await cubit.close();
+    await expectLater(reloading, completes);
+  });
+
   test('home opens on All Tasks, then the projects; My Workbench has My '
       'Tasks, Private, then the projects (0033)', () {
     expect(cubit.state.tabs.map((t) => t.name), [
