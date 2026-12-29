@@ -90,7 +90,7 @@ class HomeView extends StatelessWidget {
                   onNotifications: onNotifications,
                   createActions: createActions,
                 ),
-                SearchPill(onChanged: onSearch),
+                SearchPill(text: state.query, onChanged: onSearch),
                 if (state.failed)
                   RetryBanner(
                     message: "Couldn't load your tasks",
@@ -326,8 +326,10 @@ String? roleLabel(List<TaskTab> tabs) {
 
 /// The `filter-strip ! search-bar`: typing filters the list by task name.
 class SearchPill extends StatelessWidget {
-  const SearchPill({super.key, required this.onChanged});
+  const SearchPill({super.key, this.text, required this.onChanged});
 
+  /// The search still on when the box is built again, after another tab.
+  final String? text;
   final ValueChanged<String> onChanged;
 
   @override
@@ -337,7 +339,8 @@ class SearchPill extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
       child: SizedBox(
         height: 32,
-        child: TextField(
+        child: TextFormField(
+          initialValue: text,
           onChanged: onChanged,
           style: TextStyle(fontSize: 14, color: c.textStrong),
           decoration: InputDecoration(
@@ -850,7 +853,7 @@ class WorkbenchView extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
                 child: WorkloadRow(state.workload),
               ),
-              SearchPill(onChanged: onSearch),
+              SearchPill(text: state.query, onChanged: onSearch),
               TabChips(tabs: tabs, active: active, onSelect: onSelectTab),
               Expanded(
                 child: TaskList(
