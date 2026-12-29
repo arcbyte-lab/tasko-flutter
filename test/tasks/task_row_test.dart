@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_colors.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/models.dart';
+import 'package:tasko/tasks/widgets/pickers.dart' show PriorityBars;
 import 'package:tasko/tasks/widgets/task_row.dart';
 import 'package:tasko/widgets/user_avatar.dart';
 
@@ -45,28 +46,145 @@ void main() {
   Color? fillOf(WidgetTester tester, Finder f) =>
       (tester.widget<Container>(f).decoration as BoxDecoration).color;
 
-  testWidgets('the row of hifi H1: avatar, title and date, code and badges', (
+  StatusMarkPainter mark(WidgetTester tester) =>
+      tester
+              .widget<CustomPaint>(
+                find.descendant(
+                  of: find.byType(StatusMark),
+                  matching: find.byType(CustomPaint),
+                ),
+              )
+              .painter!
+          as StatusMarkPainter;
+
+  Text text(WidgetTester tester, String s) => tester.widget(find.text(s));
+
+  testWidgets('state first, then title, bars and place, date, avatar', (
     tester,
   ) async {
+    await pump(
+      tester,
+      TaskRow(
+        task: task(due: DateTime(2026, 10, 9)),
+        now: now,
+        onTap: () {},
+        assignee: mira,
+        mine: true,
+        tabName: 'Tasko Web',
+      ),
+    );
+    expect(tester.getSize(find.byType(TaskRow)).height, 56);
+    final order = [
+      find.byType(StatusMark),
+      find.text('Fix login redirect'),
+      find.text('Oct 9'),
+      find.byType(UserAvatar),
+    ].map(tester.getRect).toList();
+    for (var i = 1; i < order.length; i++) {
+      expect(order[i].left, greaterThan(order[i - 1].left));
+    }
+    expect(order.first.size, const Size.square(16));
+    expect(order.last.size, const Size.square(20));
+    expect(order.last.right, tester.getRect(find.byType(TaskRow)).right - 15);
+    expect(
+      tester.getTopLeft(find.byType(PriorityBars)).dx,
+      order[1].left,
+      reason: 'the bars start under the title',
+    );
+    expect(find.text('Tasko Web · TW-0042'), findsOneWidget);
+    expect(
+      text(tester, 'Fix login redirect').style?.fontWeight,
+      FontWeight.w500,
+    );
+    // The state and the priority are not written out, and nothing to tick.
+    expect(find.text('In Progress'), findsNothing);
+    expect(find.text('Urgent'), findsNothing);
+    expect(find.byType(Checkbox), findsNothing);
+  });
+
+  testWidgets('the icon of each status, in dark and light', (tester) async {
+    for (final (theme, c) in [
+      (lightTheme, AppColors.light),
+      (darkTheme, AppColors.dark),
+    ]) {
+      for (final (status, color) in [
+        (TaskStatus.todo, c.tintSlateText),
+        (TaskStatus.waiting, c.tintSlateText),
+        (TaskStatus.inProgress, c.tintBlueText),
+        (TaskStatus.review, c.tintOrangeText),
+        (TaskStatus.done, c.tintEmeraldText),
+      ]) {
+        await pump(
+          tester,
+          TaskRow(
+            task: task(status: status),
+            now: now,
+            onTap: () {},
+          ),
+          theme: theme,
+        );
+        expect((mark(tester).status, mark(tester).color), (status, color));
+      }
+    }
+  });
+
+  testWidgets('a tap anywhere opens the task, the icon too', (tester) async {
+    var opened = 0;
+    await pump(tester, TaskRow(task: task(), now: now, onTap: () => opened++));
+    await tester.tap(find.byType(StatusMark));
+    await tester.tap(find.byType(UserAvatar));
+    await tester.tap(find.text('Fix login redirect'));
+    expect(opened, 3);
+  });
+
+  testWidgets('overdue is a red date, without the word', (tester) async {
     await pump(
       tester,
       TaskRow(
         task: task(due: DateTime(2026, 10, 3)),
         now: now,
         onTap: () {},
-        assignee: mira,
-        mine: true,
       ),
     );
-    expect(find.text('M'), findsOneWidget);
-    expect(find.text('Fix login redirect'), findsOneWidget);
-    expect(find.text('Overdue Oct 3'), findsOneWidget);
-    expect(find.text('TW-0042'), findsOneWidget);
-    expect(find.text('Urgent'), findsOneWidget);
-    expect(find.text('In Progress'), findsOneWidget);
-    // no checkbox: ticking is in Task Detail
-    expect(find.byType(InkResponse), findsNothing);
-    expect(tester.getSize(find.byType(TaskRow)).height, 62);
+    expect(text(tester, 'Oct 3').style?.color, AppColors.light.tintRedText);
+    expect(find.textContaining('Overdue'), findsNothing);
+    // In review it waits on the reviewer: not overdue.
+    await pump(
+      tester,
+      TaskRow(
+        task: task(status: TaskStatus.review, due: DateTime(2026, 10, 3)),
+        now: now,
+        onTap: () {},
+      ),
+    );
+    expect(text(tester, 'Oct 3').style?.color, AppColors.light.textMuted);
+  });
+
+  testWidgets('a screen reader hears the status, priority and overdue', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    Future<String> heard(Task t) async {
+      await pump(tester, TaskRow(task: t, now: now, onTap: () {}));
+      return tester.getSemantics(find.byType(TaskRow)).label;
+    }
+
+    expect(
+      await heard(task(due: DateTime(2026, 10, 3))),
+      allOf(
+        contains('In Progress'),
+        contains('Fix login redirect'),
+        contains('Urgent priority'),
+        contains('Overdue Oct 3'),
+      ),
+    );
+    expect(
+      await heard(
+        task(status: TaskStatus.todo, due: DateTime(2026, 10, 9), code: null),
+      ),
+      allOf(contains('To Do'), contains('Due Oct 9')),
+    );
+    handle.dispose();
   });
 
   testWidgets(
@@ -87,6 +205,7 @@ void main() {
         ),
       );
       expect(fillOf(tester, avatar()), AppColors.light.actionPrimary);
+      expect(text(tester, 'M').style?.fontSize, 10);
       await pump(
         tester,
         TaskRow(task: task(), now: now, onTap: () {}, assignee: ana),
@@ -98,98 +217,57 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the scope follows the code after a dot; no date, no code, no problem',
-    (tester) async {
-      await pump(
-        tester,
-        TaskRow(
-          task: task(due: DateTime(2026, 10, 9), code: null),
-          now: now,
-          onTap: () {},
-          tabName: 'tasko-web',
-        ),
-      );
-      // no code: the scope alone
-      expect(find.text('Oct 9'), findsOneWidget);
-      expect(find.text('tasko-web'), findsOneWidget);
-      expect(find.text('TW-0042'), findsNothing);
-      await pump(
-        tester,
-        TaskRow(task: task(), now: now, onTap: () {}, tabName: 'tech'),
-      );
-      expect(find.text('TW-0042 · tech'), findsOneWidget);
-      await pump(tester, TaskRow(task: task(), now: now, onTap: () {}));
-      expect(find.textContaining('Oct'), findsNothing);
-    },
-  );
-
-  testWidgets('the status badge ends on the right edge, under the date', (
+  testWidgets('a personal task has no code; no date or place, no problem', (
     tester,
   ) async {
-    // The code is short, so a Flexible beside a Spacer once left a gap here.
-    for (final code in ['TW-1', 'TECH-0141']) {
-      await pump(
-        tester,
-        TaskRow(
-          task: task(due: DateTime(2026, 10, 9), code: code),
-          now: now,
-          onTap: () {},
-          tabName: 'tech',
-        ),
-      );
-      Rect edge(String text) => tester.getRect(find.text(text));
-      Rect badge() => tester.getRect(
-        find.ancestor(
-          of: find.text('In Progress'),
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is Container &&
-                w.decoration is BoxDecoration &&
-                (w.decoration as BoxDecoration).border?.isUniform == true,
-          ),
-        ),
-      );
-      expect(badge().right, edge('Oct 9').right);
-    }
-  });
-
-  testWidgets('badge colours follow the pen file, light and dark', (
-    tester,
-  ) async {
-    Finder badge(String label) => find.ancestor(
-      of: find.text(label),
-      matching: find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).border?.isUniform == true,
-      ),
-    );
     await pump(
       tester,
       TaskRow(
-        task: task(status: TaskStatus.review, priority: Priority.medium),
+        task: task(code: null),
         now: now,
         onTap: () {},
+        tabName: 'private',
       ),
     );
-    expect(fillOf(tester, badge('Medium')), const Color(0x80FFFBEB));
-    expect(fillOf(tester, badge('Under Review')), const Color(0x80FFF7ED));
+    expect(find.text('private'), findsOneWidget);
+    expect(find.textContaining('Oct'), findsNothing);
+    await pump(tester, TaskRow(task: task(code: null), now: now, onTap: () {}));
+    expect(find.textContaining('·'), findsNothing);
+    expect(tester.getSize(find.byType(TaskRow)).height, 56);
+  });
+
+  testWidgets('a long title and place give way to the date and the avatar', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await pump(
       tester,
       TaskRow(
-        task: task(status: TaskStatus.review, priority: Priority.medium),
+        task: Task(
+          id: 1,
+          name: 'Fix login redirect ' * 6,
+          status: TaskStatus.inProgress,
+          priority: Priority.low,
+          dueDate: DateTime(2027, 12, 30),
+          code: 'TW-0042',
+        ),
         now: now,
         onTap: () {},
+        assignee: mira,
+        tabName: 'A project with a very long name indeed, really',
       ),
-      theme: darkTheme,
     );
-    expect(fillOf(tester, badge('Medium')), const Color(0x26F59E0B));
-    expect(fillOf(tester, badge('Under Review')), const Color(0x26F97316));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(TaskRow)).height, 56);
+    expect(tester.getRect(find.byType(UserAvatar)).right, 345);
+    expect(
+      tester.getRect(find.byType(Text).first).right,
+      lessThan(tester.getRect(find.text('Dec 30, 2027')).left),
+    );
   });
 
-  testWidgets('a done row has a grey title and a Done badge', (tester) async {
+  testWidgets('a done row has a grey title', (tester) async {
     await pump(
       tester,
       TaskRow(
@@ -198,8 +276,7 @@ void main() {
         onTap: () {},
       ),
     );
-    expect(find.text('Done'), findsOneWidget);
-    final title = tester.widget<Text>(find.text('Fix login redirect'));
+    final title = text(tester, 'Fix login redirect');
     expect(title.style?.color, AppColors.light.textMuted);
     expect(title.style?.decoration, isNull);
   });

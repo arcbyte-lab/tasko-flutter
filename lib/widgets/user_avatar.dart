@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
@@ -89,7 +91,8 @@ class UserAvatar extends StatelessWidget {
           : Text(
               (label ?? u.name).characters.first.toUpperCase(),
               style: TextStyle(
-                fontSize: size * 0.42,
+                // Never under the frames' smallest, 10 (`Avatar/Small`).
+                fontSize: math.max(10, size * 0.42),
                 fontWeight: FontWeight.w600,
                 color: text,
               ),
