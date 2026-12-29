@@ -83,9 +83,10 @@ void main() {
     }
 
     Future<void> step(String name, Future<void> Function() body) async {
+      final watch = Stopwatch()..start();
       try {
         await body();
-        debugPrint('PASS $name');
+        debugPrint('PASS $name (${watch.elapsed.inSeconds} s)');
       } catch (e) {
         failed.add(name);
         debugPrint('FAIL $name: ${e.toString().split('\n').first}');
