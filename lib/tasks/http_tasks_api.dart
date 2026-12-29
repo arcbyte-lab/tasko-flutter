@@ -38,7 +38,7 @@ String? refusalOf(Object error) => switch (error) {
 
 /// `POST /auth/login`: a 30-day bearer token and the user.
 Future<(String, User)> login(
-  String email,
+  String nik,
   String password, {
   http.Client? client,
   String baseUrl = apiUrl,
@@ -47,7 +47,7 @@ Future<(String, User)> login(
   final res = await c.post(
     Uri.parse('$baseUrl/auth/login'),
     headers: {'content-type': 'application/json'},
-    body: jsonEncode({'email': email, 'password': password}),
+    body: jsonEncode({'nik': nik, 'password': password}),
   );
   if (client == null) c.close();
   if (res.statusCode != 200) throw ApiException(res.statusCode, res.body);

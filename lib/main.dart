@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' show ClientException;
 
 import 'account/change_password_page.dart';
-import 'auth/login_screen.dart';
+import 'auth/sign_in_screen.dart';
 import 'auth/session_cubit.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/appearance_cubit.dart';
@@ -106,10 +106,7 @@ class _TaskoAppState extends State<TaskoApp> {
             SessionStatus.reading => const Scaffold(
               body: Center(child: CircularProgressIndicator()),
             ),
-            SessionStatus.loggedOut => LoginScreen(
-              onLogin: _session.loggedIn,
-              email: session.email,
-            ),
+            SessionStatus.loggedOut => SignInScreen(onLogin: _session.loggedIn),
             SessionStatus.mustChangePassword => ChangePasswordPage(
               forced: true,
               onChange: _session.changePassword,

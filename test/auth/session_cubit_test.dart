@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/account/change_password_page.dart';
-import 'package:tasko/auth/login_screen.dart';
+import 'package:tasko/auth/sign_in_screen.dart';
 import 'package:tasko/auth/session_cubit.dart';
 import 'package:tasko/core/theme/appearance_cubit.dart';
 import 'package:tasko/main.dart';
@@ -44,16 +44,6 @@ void main() {
       s.userChanged(const User(id: 1, name: 'Mira L'));
       expect(s.state.status, SessionStatus.loggedIn);
       expect(s.state.user?.name, 'Mira L');
-    });
-
-    test('a new email logs out, forgets the token, keeps the email', () async {
-      FlutterSecureStorage.setMockInitialValues({'token': 'mira'});
-      final s = session();
-      await s.start();
-      await s.emailChanged('mira.l@arcbyte.dev');
-      expect(s.state.status, SessionStatus.loggedOut);
-      expect(s.state.email, 'mira.l@arcbyte.dev');
-      expect(await stored(), isNull);
     });
   });
 
@@ -110,6 +100,15 @@ void main() {
       expect(s.state.status, SessionStatus.loggedIn);
     });
 
+    test('without "Remember me", the login is not stored', () async {
+      FlutterSecureStorage.setMockInitialValues({'token': 'old'});
+      final s = session();
+      final mira = await fixtureApi(today: today).me();
+      await s.loggedIn('mira', mira, remember: false);
+      expect(s.state.status, SessionStatus.loggedIn);
+      expect(await stored(), isNull);
+    });
+
     test('the server’s must-change signal leaves the shell', () async {
       final s = session();
       await s.loggedIn('mira', await fixtureApi(today: today).me());
@@ -152,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ChangePasswordPage), findsOneWidget);
     expect(find.byType(AppShell), findsNothing);
-    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.byType(SignInScreen), findsNothing);
 
     await tester.enterText(
       find.byKey(const Key('current-password')),
