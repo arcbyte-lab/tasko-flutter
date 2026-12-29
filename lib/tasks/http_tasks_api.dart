@@ -28,6 +28,14 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Why the server turned down what was sent, in its own words (400, 422);
+/// null for anything else, such as no network.
+String? refusalOf(Object error) => switch (error) {
+  ApiException(status: 400 || 422, :final message) when message.isNotEmpty =>
+    message,
+  _ => null,
+};
+
 /// `POST /auth/login`: a 30-day bearer token and the user.
 Future<(String, User)> login(
   String email,

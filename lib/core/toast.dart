@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -16,7 +17,13 @@ void showToastOn(OverlayState overlay, String text) {
     builder: (context) => Positioned(
       left: 16,
       right: 16,
-      bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
+      // Above the keyboard when it is open, else above the system's bar.
+      bottom:
+          16 +
+          math.max(
+            MediaQuery.viewPaddingOf(context).bottom,
+            MediaQuery.viewInsetsOf(context).bottom,
+          ),
       child: IgnorePointer(
         child: Material(
           color: V1Colors.foreground,

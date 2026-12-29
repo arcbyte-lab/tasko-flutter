@@ -93,7 +93,12 @@ class _RecurringDetailPageState extends State<RecurringDetailPage> {
   Future<void> _save() async {
     final saved = await _form!.save();
     if (!mounted) return;
-    if (saved == null) return showToast(context, "Couldn't save the changes");
+    if (saved == null) {
+      return showToast(
+        context,
+        _form!.state.refusal ?? "Couldn't save the changes",
+      );
+    }
     _stopEdit();
     showToast(context, 'changes saved');
     await context.read<RecurringDetailCubit>().load();
