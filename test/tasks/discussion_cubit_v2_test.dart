@@ -172,8 +172,8 @@ void main() {
     expect(form.headers['content-type'], startsWith('multipart/form-data'));
     final raw = latin1.decode(form.bodyBytes);
     expect(raw, contains('name="body"'));
-    expect(raw, contains('name="files"; filename="shot.png"'));
-    expect(raw, contains('name="files"; filename="a.txt"'));
+    expect(raw, contains('name="files[]"; filename="shot.png"'));
+    expect(raw, contains('name="files[]"; filename="a.txt"'));
 
     await api.addComment(task, 'Hello');
     expect(jsonDecode(requests.last.body), {'body': 'Hello'});

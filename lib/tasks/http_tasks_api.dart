@@ -295,7 +295,8 @@ class HttpTasksApi implements TasksApi {
     if (body.isNotEmpty) form.fields['body'] = body;
     for (final f in files) {
       form.files.add(
-        http.MultipartFile.fromBytes('files', f.bytes, filename: f.name),
+        // With brackets: PHP keeps only the last of several plain `files`.
+        http.MultipartFile.fromBytes('files[]', f.bytes, filename: f.name),
       );
     }
     return _comment(await _run(form));
