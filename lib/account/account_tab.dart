@@ -61,7 +61,7 @@ class _AccountTabState extends State<AccountTab> {
                 showToast(context, 'Profile updated');
               },
               // Every login ended on the server (0039): back to login.
-              onEmailChanged: context.read<SessionCubit>().emailChanged,
+              onEmailChanged: (_) => context.read<SessionCubit>().forget(),
               // The nav bar's avatar follows at once; the page stays.
               onPhotoChanged: (user) {
                 context.read<SessionCubit>().userChanged(user);

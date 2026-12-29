@@ -17,6 +17,9 @@ class LabeledField extends StatelessWidget {
     this.onChanged,
     this.hint,
     this.error,
+    this.wrong,
+    this.placeholder,
+    this.capitals = false,
     this.fieldKey,
   });
 
@@ -33,8 +36,18 @@ class LabeledField extends StatelessWidget {
   final String? hint;
 
   /// A refusal for this field ("That email is already in use"), in red; it
-  /// takes the hint's place.
+  /// takes the hint's place, and the border is red.
   final String? error;
+
+  /// A red border without words here: the words are at another field. With an
+  /// [error] that isn't about this field, set it to false.
+  final bool? wrong;
+
+  /// Grey text in the empty field: "6 digits".
+  final String? placeholder;
+
+  /// The keyboard starts in capitals, for a NIK.
+  final bool capitals;
 
   /// The text field's own key, for tests.
   final Key? fieldKey;
@@ -46,6 +59,7 @@ class LabeledField extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: color),
     );
+    final red = wrong ?? error != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -66,9 +80,12 @@ class LabeledField extends StatelessWidget {
           autofillHints: autofillHints,
           textInputAction: textInputAction,
           obscureText: obscureText,
+          textCapitalization: capitals
+              ? TextCapitalization.characters
+              : TextCapitalization.none,
           onSubmitted: onSubmitted,
           cursorColor: c.actionPrimary,
-          style: TextStyle(fontSize: 15, color: c.textStrong),
+          style: TextStyle(fontSize: 15, letterSpacing: 0, color: c.textStrong),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
@@ -77,15 +94,23 @@ class LabeledField extends StatelessWidget {
               horizontal: 13,
               vertical: 11.5,
             ),
-            enabledBorder: border(c.borderDefault),
-            focusedBorder: border(c.actionPrimary),
+            hintText: placeholder,
+            hintStyle: TextStyle(fontSize: 15, color: c.textMuted),
+            enabledBorder: border(red ? c.actionDanger : c.borderDefault),
+            focusedBorder: border(red ? c.actionDanger : c.actionPrimary),
           ),
         ),
         if (error case final e?) ...[
-          const SizedBox(height: 6),
-          Text(e, style: TextStyle(fontSize: 12, color: c.tintRedText)),
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              e,
+              style: TextStyle(fontSize: 12, color: c.tintRedText),
+            ),
+          ),
         ] else if (hint case final h?) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(h, style: TextStyle(fontSize: 12, color: c.textSubtle)),
         ],
       ],

@@ -180,16 +180,13 @@ void main() {
         expect(find.text('That email is already in use'), findsNothing);
       });
 
-      testWidgets('an email change signs out, with the new email kept', (
-        tester,
-      ) async {
+      testWidgets('an email change signs out', (tester) async {
         await open(tester);
         await tester.enterText(field('profile-email'), 'mira.l@arcbyte.dev');
         await tester.pump();
         await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();
         expect(session.state.status, SessionStatus.loggedOut);
-        expect(session.state.email, 'mira.l@arcbyte.dev');
       });
 
       testWidgets('Cancel drops the changes and goes back', (tester) async {
