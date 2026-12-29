@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/tasks/create_task_cubit.dart';
+import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/http_tasks_api.dart' show ApiException;
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/recurring_cubits.dart';
@@ -15,6 +16,31 @@ const weekdays = Repeat(weekdays: [1, 2, 3, 4, 5]);
 
 Future<TaskTab> tech(dynamic api) async =>
     (await api.myTabs() as List<TaskTab>).firstWhere((t) => t.name == 'tech');
+
+/// A server that turns every schedule down with [error].
+class _Refusing extends FixtureTasksApi {
+  _Refusing(this.error)
+    : super.fromJson(fixtureJson(), today: now, viewer: 'ana');
+
+  final Object error;
+
+  @override
+  Future<RecurringTask> createRecurring(
+    TaskTab division, {
+    required String name,
+    String? note,
+    required Priority priority,
+    ProofKind? proofRule,
+    int? assigneeId,
+    required Repeat rule,
+    required String dueTime,
+    DateTime? startsOn,
+  }) async => throw error;
+
+  @override
+  Future<RecurringTask> updateRecurring(RecurringTask schedule) async =>
+      throw error;
+}
 
 void main() {
   group('dates, as the server steps them', () {
@@ -458,6 +484,34 @@ void main() {
         ..setName('x');
       expect(await refused.save(), isNull);
       expect(refused.state.failed, isTrue);
+    });
+
+    test("a refusal keeps the server's reason; no network has none", () async {
+      const why = "tasko-app can't keep this rule: every 3 weeks";
+      for (final (error, reason) in <(Object, String?)>[
+        (const ApiException(422, why), why),
+        (const ApiException(400, 'name is required'), 'name is required'),
+        (const ApiException(500, 'Server Error'), null),
+        (Exception('no network'), null),
+      ]) {
+        final api = _Refusing(error);
+        final division = await tech(api);
+
+        final create = CreateTaskCubit(api, division, repeat: weekdays);
+        await create.load();
+        create.setName('Standup notes');
+        expect(await create.submitRecurring(), isNull);
+        expect(
+          (create.state.failed, create.state.refusal, create.state.name),
+          (true, reason, 'Standup notes'),
+          reason: '$error',
+        );
+
+        final list = (await api.recurringFor(division)).schedules;
+        final edit = RecurringFormCubit(api, division, editing: list.first);
+        expect(await edit.save(), isNull);
+        expect((edit.state.failed, edit.state.refusal), (true, reason));
+      }
     });
 
     test('the create sheet with a rule makes a schedule, not a task', () async {

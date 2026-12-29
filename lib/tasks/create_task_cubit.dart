@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'http_tasks_api.dart' show refusalOf;
 import 'models.dart';
 import 'recurring_rules.dart' show timeOf;
 import 'tasks_api.dart';
@@ -17,6 +18,7 @@ class CreateTaskState {
     this.proofRule,
     this.submitting = false,
     this.failed = false,
+    this.refusal,
   });
 
   /// Where the task is created. Changeable from "my tasks" (decision 0017).
@@ -44,6 +46,9 @@ class CreateTaskState {
   /// The create was refused or didn't reach the server; the sheet stays.
   final bool failed;
 
+  /// Why the server refused the recurring task, when it says (v2-B39).
+  final String? refusal;
+
   bool get canSubmit => name.trim().isNotEmpty && !submitting;
 
   CreateTaskState copyWith({
@@ -58,6 +63,7 @@ class CreateTaskState {
     ProofKind? Function()? proofRule,
     bool? submitting,
     bool? failed,
+    String? Function()? refusal,
   }) => CreateTaskState(
     tab: tab ?? this.tab,
     name: name ?? this.name,
@@ -70,6 +76,7 @@ class CreateTaskState {
     proofRule: proofRule != null ? proofRule() : this.proofRule,
     submitting: submitting ?? this.submitting,
     failed: failed ?? this.failed,
+    refusal: refusal != null ? refusal() : this.refusal,
   );
 }
 
@@ -180,8 +187,14 @@ class CreateTaskCubit extends Cubit<CreateTaskState> {
         dueTime: timeOf(due),
         startsOn: due,
       );
-    } catch (_) {
-      emit(state.copyWith(submitting: false, failed: true));
+    } catch (e) {
+      emit(
+        state.copyWith(
+          submitting: false,
+          failed: true,
+          refusal: () => refusalOf(e),
+        ),
+      );
       return null;
     }
   }

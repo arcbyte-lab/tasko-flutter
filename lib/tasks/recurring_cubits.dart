@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'http_tasks_api.dart' show refusalOf;
 import 'models.dart';
 import 'recurring_rules.dart';
 import 'tasks_api.dart';
@@ -150,6 +151,7 @@ class RecurringFormState {
     this.startsOn,
     this.saving = false,
     this.failed = false,
+    this.refusal,
   });
 
   final String name;
@@ -169,6 +171,9 @@ class RecurringFormState {
   final DateTime? startsOn;
   final bool saving;
   final bool failed;
+
+  /// Why the server refused it, when it says (v2-B39).
+  final String? refusal;
 
   bool get canSave => name.trim().isNotEmpty && !saving;
 
@@ -190,6 +195,7 @@ class RecurringFormState {
     DateTime? Function()? startsOn,
     bool? saving,
     bool? failed,
+    String? Function()? refusal,
   }) => RecurringFormState(
     name: name ?? this.name,
     note: note ?? this.note,
@@ -202,6 +208,7 @@ class RecurringFormState {
     startsOn: startsOn != null ? startsOn() : this.startsOn,
     saving: saving ?? this.saving,
     failed: failed ?? this.failed,
+    refusal: refusal != null ? refusal() : this.refusal,
   );
 }
 
@@ -291,8 +298,14 @@ class RecurringFormCubit extends Cubit<RecurringFormState> {
             );
       emit(state.copyWith(saving: false));
       return saved;
-    } catch (_) {
-      emit(state.copyWith(saving: false, failed: true));
+    } catch (e) {
+      emit(
+        state.copyWith(
+          saving: false,
+          failed: true,
+          refusal: () => refusalOf(e),
+        ),
+      );
       return null;
     }
   }

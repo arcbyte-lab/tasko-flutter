@@ -129,7 +129,10 @@ class _CreateTaskPanel extends StatelessWidget {
             if (made != null) {
               Navigator.pop(context);
             } else if (cubit.state.failed) {
-              showToast(context, "Couldn't create the recurring task");
+              showToast(
+                context,
+                cubit.state.refusal ?? "Couldn't create the recurring task",
+              );
             }
             return;
           }
