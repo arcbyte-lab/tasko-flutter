@@ -248,7 +248,7 @@ class CreateTaskForm extends StatelessWidget {
                       place,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: c.actionPrimary),
+                      style: TextStyle(fontSize: 12, color: c.tintBlueText),
                     ),
                   ),
                   if (onTab != null)
@@ -350,7 +350,7 @@ class CreateTaskForm extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: state.canSubmit ? c.actionPrimary : c.textDisabled,
+                      color: state.canSubmit ? c.tintBlueText : c.textDisabled,
                     ),
                   ),
                 ),

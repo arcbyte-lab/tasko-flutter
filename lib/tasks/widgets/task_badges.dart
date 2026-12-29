@@ -96,9 +96,9 @@ class PriorityBadge extends StatelessWidget {
   // written as alpha hex (0x80, 0x99).
   static final _light = {
     Priority.urgent: _look(false, 0x99FFE4E6, 0xFFFDA4AF, 0xFFBE123C),
-    Priority.high: _look(false, 0x80FEF2F2, 0xFFFECACA, 0xFFDC2626),
-    Priority.medium: _look(false, 0x80FFFBEB, 0xFFFDE68A, 0xFFB45309),
-    Priority.low: _look(false, 0x80EFF6FF, 0xFFBFDBFE, 0xFF2563EB),
+    Priority.high: _look(false, 0x80FEF2F2, 0xFFFECACA, 0xFFB91C1C),
+    Priority.medium: _look(false, 0x80FFFBEB, 0xFFFDE68A, 0xFF92400E),
+    Priority.low: _look(false, 0x80EFF6FF, 0xFFBFDBFE, 0xFF1D4ED8),
   };
   static final _dark = {
     Priority.urgent: _look(true, 0x26F43F5E, 0x66F43F5E, 0xFFFDA4AF),
@@ -150,21 +150,21 @@ class StatusBadge extends StatelessWidget {
       false,
       0x80EFF6FF,
       0xFFBFDBFE,
-      0xFF2563EB,
+      0xFF1D4ED8,
       0xFF2563EB,
     ),
     TaskStatus.review: _look(
       false,
       0x80FFF7ED,
       0xFFFED7AA,
-      0xFFEA580C,
+      0xFF92400E,
       0xFFF97316,
     ),
     TaskStatus.done: _look(
       false,
       0x80ECFDF5,
       0xFFA7F3D0,
-      0xFF059669,
+      0xFF047857,
       0xFF10B981,
     ),
   };

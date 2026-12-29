@@ -387,7 +387,7 @@ class _InfoSheet extends StatelessWidget {
                   onPressed: () => Navigator.pop(context, true),
                   child: Text(
                     'Open task',
-                    style: TextStyle(fontSize: 13, color: c.actionPrimary),
+                    style: TextStyle(fontSize: 13, color: c.tintBlueText),
                   ),
                 ),
               ],

@@ -100,7 +100,7 @@ class HomeCalendar extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: c.actionPrimary,
+                      color: c.tintBlueText,
                     ),
                   ),
                 ),

@@ -281,7 +281,7 @@ class _Link extends StatelessWidget {
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: onTap == null ? c.textDisabled : c.actionPrimary,
+            color: onTap == null ? c.textDisabled : c.tintBlueText,
           ),
         ),
       ),

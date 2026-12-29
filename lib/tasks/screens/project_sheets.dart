@@ -157,7 +157,7 @@ class _Toolbar extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
-                  color: onAction == null ? c.textDisabled : c.actionPrimary,
+                  color: onAction == null ? c.textDisabled : c.tintBlueText,
                 ),
               ),
             ),
@@ -639,7 +639,7 @@ class TeamSheet extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: c.actionPrimary,
+                        color: c.tintBlueText,
                       ),
                     ),
                   ),
@@ -704,7 +704,7 @@ class TeamSheet extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: c.actionPrimary,
+                      color: c.tintBlueText,
                     ),
                   ),
                 ),
@@ -982,7 +982,7 @@ class ProjectInfoSheet extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: c.actionPrimary,
+                          color: c.tintBlueText,
                         ),
                       ),
                     ),
@@ -1003,7 +1003,7 @@ class ProjectInfoSheet extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: c.actionPrimary,
+                      color: c.tintBlueText,
                     ),
                   ),
                 ),
