@@ -150,7 +150,7 @@ void main() {
 
     await step('a wrong password is refused', () async {
       await signIn(mira, 'nope');
-      await waitFor(find.textContaining('credentials do not match'));
+      await waitFor(find.text('Credentials invalid'));
     });
 
     await step('Mira signs in and sees her projects', () async {
