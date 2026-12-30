@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/file_access.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart' show darkTheme;
 import '../../core/toast.dart';
@@ -45,7 +46,10 @@ Future<void> saveToGallery(MediaFile image) async {
   if (!await Gal.hasPermission() && !await Gal.requestPermission()) {
     throw Exception('no gallery access');
   }
-  final res = await http.get(Uri.parse(image.url));
+  final res = await http.get(
+    Uri.parse(image.url),
+    headers: fileHeaders(image.url),
+  );
   if (res.statusCode != 200) throw Exception('download ${res.statusCode}');
   final dot = image.name.lastIndexOf('.');
   await Gal.putImageBytes(
@@ -225,6 +229,7 @@ class _ImageViewerState extends State<ImageViewer> {
                       maxScale: 5,
                       child: Image.network(
                         widget.images[i].url,
+                        headers: fileHeaders(widget.images[i].url),
                         key: ValueKey((i, _retries)),
                         fit: BoxFit.fitWidth,
                         width: double.infinity,

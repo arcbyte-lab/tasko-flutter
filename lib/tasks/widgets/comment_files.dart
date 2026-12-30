@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/file_access.dart';
 import '../../core/theme/app_colors.dart';
 import '../models.dart';
 import '../screens/media_screen.dart' show FileCell, imagesIn, openOutside;
@@ -56,6 +57,7 @@ class CommentFiles extends StatelessWidget {
                             color: c.surfaceRaised,
                             child: Image.network(
                               f.url,
+                              headers: fileHeaders(f.url),
                               fit: BoxFit.cover,
                               // Decoded near the size shown: a thread can
                               // hold many.

@@ -7,6 +7,7 @@ import 'package:http/http.dart' show ClientException;
 import 'account/change_password_page.dart';
 import 'auth/sign_in_screen.dart';
 import 'auth/session_cubit.dart';
+import 'core/file_access.dart';
 import 'core/links.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/appearance_cubit.dart';
@@ -67,11 +68,14 @@ class _TaskoAppState extends State<TaskoApp> with WidgetsBindingObserver {
   late final SessionCubit _session =
       widget.session ??
       (SessionCubit(
-        apiFor: (token, session) => HttpTasksApi(
-          token,
-          onUnauthorized: session.unauthorized,
-          onPasswordChangeRequired: session.passwordChangeRequired,
-        ),
+        apiFor: (token, session) {
+          fileAccess = (baseUrl: apiUrl, token: token);
+          return HttpTasksApi(
+            token,
+            onUnauthorized: session.unauthorized,
+            onPasswordChangeRequired: session.passwordChangeRequired,
+          );
+        },
       )..start());
 
   @override

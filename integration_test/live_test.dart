@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -5,8 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart'
     show FlutterSecureStorage;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
+import 'package:tasko/core/file_access.dart';
 import 'package:tasko/main.dart' as app;
+import 'package:tasko/tasks/screens/media_screen.dart' show FileCell;
 import 'package:tasko/tasks/widgets/home_calendar.dart';
 import 'package:tasko/tasks/widgets/task_row.dart';
 
@@ -257,8 +261,8 @@ void main() {
 
     await step('a comment keeps both of its files', () async {
       FilePickerPlatform.instance = _Picker([
-        _Picked('first note.txt', 'The first file of the phone check.'),
-        _Picked('second note.txt', 'The second file of the phone check.'),
+        _Picked('first note.txt', utf8.encode('The first file.')),
+        _Picked('second note.txt', utf8.encode('The second file.')),
       ]);
       await openTask('Prepare the sprint demo'); // no comments yet
       await tap(find.byTooltip('Discussion'));
@@ -268,6 +272,33 @@ void main() {
       await waitFor(find.text('DISCUSSION · 1'), seconds: 60);
       await waitFor(find.text('first note.txt'));
       expect(find.text('second note.txt'), findsOneWidget);
+    });
+
+    await step('a file opens for her, not for whoever has its link', () async {
+      final note = tester.widget<FileCell>(find.byType(FileCell).first).file;
+      expect((await http.get(Uri.parse(note.url))).statusCode, 401);
+      final lent = await http.get(await addressForOtherApps(note.url));
+      expect(lent.body, contains('file.'));
+
+      FilePickerPlatform.instance = _Picker([
+        _Picked('blue.png', base64Decode(_bluePng)),
+      ]);
+      await tap(find.byTooltip('Attach files'));
+      await tester.enterText(field('Write a comment…'), 'A picture');
+      await tap(find.byTooltip('Send'));
+      await waitFor(find.text('DISCUSSION · 2'), seconds: 60);
+      await waitFor(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => '${w.key}'.contains('comment-image-'),
+          ),
+          matching: find.byWidgetPredicate(
+            (w) => w is RawImage && w.image != null,
+          ),
+        ),
+        seconds: 40,
+      );
+      expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
     });
 
     await step('her notifications open, and are marked read', () async {
@@ -338,9 +369,13 @@ class _Picker extends FilePickerPlatform {
   }) async => files;
 }
 
-/// A small text file, held in memory. Only what the composer reads is here.
+/// A blue square.
+const _bluePng =
+    'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAO0lEQVR4nO3RQREAMAjEwKNeqqzyMVEJ4cMvK+CYCXVfZ9NZXY8HBvwBMhEyETIRMhEyETIRMhEyUcgHH/EBs6e/rHUAAAAASUVORK5CYII=';
+
+/// A small file, held in memory. Only what the composer reads is here.
 final class _Picked extends PlatformFile {
-  _Picked(this.name, String text) : _bytes = Uint8List.fromList(text.codeUnits);
+  _Picked(this.name, this._bytes);
 
   @override
   final String name;
