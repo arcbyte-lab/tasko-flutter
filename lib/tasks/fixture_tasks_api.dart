@@ -886,6 +886,7 @@ class FixtureTasksApi with FakeLinks implements TasksApi {
           tabName: tab.name,
           lastAuthor: last.author,
           lastBody: last.body,
+          lastFiles: last.files.length,
           lastAt: last.createdAt,
           unread: thread
               .where(

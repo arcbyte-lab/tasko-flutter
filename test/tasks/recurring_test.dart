@@ -438,7 +438,7 @@ void main() {
         await cubit.stop();
         expect(cubit.state.canStop, isFalse);
         await cubit.stop();
-        expect(cubit.state.actionFailed, isTrue);
+        expect(cubit.state.problem, isNotNull);
         await cubit.delete();
         expect(cubit.state.deleted, isTrue);
 

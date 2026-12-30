@@ -137,6 +137,18 @@ Future<bool> showSubtaskDeleteConfirm(BuildContext context, String name) =>
       action: 'Delete',
     );
 
+/// `recurring ! detail ! stop-confirm` (v2-B55): stopping is for good.
+Future<bool> showRecurringStopConfirm(BuildContext context, String name) =>
+    confirmSheet(
+      context,
+      label: 'STOP RECURRING TASK',
+      question: 'Stop “$name”?',
+      message:
+          "No new tasks are made. Tasks already made stay. It can't be "
+          'started again.',
+      action: 'Stop recurring',
+    );
+
 /// `recurring ! detail ! delete-confirm` (0024): the schedule goes with its
 /// waiting tasks; [message] counts them.
 Future<bool> showRecurringDeleteConfirm(

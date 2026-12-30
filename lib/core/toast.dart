@@ -16,17 +16,20 @@ const aboveWorkbench = 146.0;
 /// a modal sheet lands on the Scaffold beneath the sheet, out of sight.
 ///
 /// [error]: red, for something that didn't work. [up]: [aboveNavBar],
-/// [aboveButtons] or [aboveWorkbench], where the page has them.
+/// [aboveButtons] or [aboveWorkbench], where the page has them; the keyboard
+/// covers those, but not what moves up with it ([withKeyboard]).
 void showToast(
   BuildContext context,
   String text, {
   bool error = false,
   double up = 0,
+  bool withKeyboard = false,
 }) => showToastOn(
   Overlay.of(context, rootOverlay: true),
   text,
   error: error,
   up: up,
+  withKeyboard: withKeyboard,
 );
 
 /// [showToast] on [overlay], for code with no context below it.
@@ -35,6 +38,7 @@ void showToastOn(
   String text, {
   bool error = false,
   double up = 0,
+  bool withKeyboard = false,
 }) {
   late final OverlayEntry entry;
   entry = OverlayEntry(
@@ -44,7 +48,9 @@ void showToastOn(
       // Above the keyboard when it is open, else above the system's bar.
       bottom:
           16 +
-          (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : up) +
+          (MediaQuery.viewInsetsOf(context).bottom > 0 && !withKeyboard
+              ? 0
+              : up) +
           math.max(
             MediaQuery.viewPaddingOf(context).bottom,
             MediaQuery.viewInsetsOf(context).bottom,

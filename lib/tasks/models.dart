@@ -401,6 +401,7 @@ class Discussion {
     required this.tabName,
     required this.lastAuthor,
     required this.lastBody,
+    this.lastFiles = 0,
     required this.lastAt,
     required this.unread,
     this.readOnly = false,
@@ -414,6 +415,9 @@ class Discussion {
 
   /// Empty when the last message had no text (an attachment).
   final String lastBody;
+
+  /// How many files came with it.
+  final int lastFiles;
   final DateTime lastAt;
 
   /// Comments by others since the viewer last opened it.

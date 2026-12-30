@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/fixture_tasks_api.dart';
@@ -7,7 +6,6 @@ import 'package:tasko/tasks/http_tasks_api.dart' show ApiException;
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/image_viewer.dart';
 import 'package:tasko/tasks/screens/media_screen.dart';
-import 'package:tasko/tasks/tasks_api.dart';
 
 import '../fixture.dart';
 
@@ -89,10 +87,7 @@ void main() {
         MaterialApp(
           theme: darkTheme,
           home: Scaffold(
-            body: RepositoryProvider<TasksApi>.value(
-              value: api,
-              child: MediaTab(now: today),
-            ),
+            body: inShell(api, today, MediaTab(onHome: () {}, now: today)),
           ),
         ),
       );

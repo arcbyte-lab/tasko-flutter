@@ -718,6 +718,7 @@ class FakeTasksApi with FakeLinks implements TasksApi {
           tabName: _tabOf(task).name,
           lastAuthor: last.author,
           lastBody: last.body,
+          lastFiles: last.files.length,
           lastAt: last.createdAt,
           unread: thread
               .where(

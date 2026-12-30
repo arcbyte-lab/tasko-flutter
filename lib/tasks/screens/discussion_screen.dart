@@ -13,20 +13,22 @@ import '../widgets/comment_composer.dart';
 import '../widgets/comment_files.dart';
 import '../widgets/comment_row.dart';
 import '../../widgets/user_avatar.dart';
+import 'home_view.dart';
 import 'image_viewer.dart';
+import 'tab_top.dart';
 import 'task_detail_page.dart';
 
 /// The Discussion tab of the app shell (B32). It loads the list each time
 /// the tab opens.
 class DiscussionTab extends StatelessWidget {
-  const DiscussionTab({super.key});
+  const DiscussionTab({super.key, required this.onHome});
+
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context) {
     final api = context.read<TasksApi>();
     final state = context.watch<HomeCubit>().state;
-    final me = state.user;
-    if (me == null) return const Center(child: CircularProgressIndicator());
     return BlocProvider(
       create: (_) => DiscussionListCubit(api)..load(),
       // The nav bar's dot follows the list (owner, 2026-12-04). A search
@@ -39,11 +41,12 @@ class DiscussionTab extends StatelessWidget {
           }
         },
         builder: (context, s) => DiscussionListView(
+          top: TabTop(title: 'Discussion', onHome: onHome),
           list: s.list,
           failed: s.failed,
-          query: context.read<DiscussionListCubit>().query,
+          query: s.query,
           onRetry: context.read<DiscussionListCubit>().retry,
-          me: me,
+          me: state.user,
           now: DateTime.now(),
           onSearch: context.read<DiscussionListCubit>().load,
           onOpen: (d) async {
@@ -70,6 +73,7 @@ class DiscussionTab extends StatelessWidget {
 class DiscussionListView extends StatelessWidget {
   const DiscussionListView({
     super.key,
+    required this.top,
     required this.list,
     required this.me,
     required this.now,
@@ -80,16 +84,21 @@ class DiscussionListView extends StatelessWidget {
     this.onRetry,
   });
 
+  /// The tab's top bar and title.
+  final Widget top;
+
   /// Null while loading.
   final DiscussionList? list;
 
   /// The load failed: Retry, in place of the list.
   final bool failed;
 
-  /// The search in force, for "no match".
+  /// The search [list] answers, for "no match".
   final String query;
   final VoidCallback? onRetry;
-  final User me;
+
+  /// Null until Home has loaded.
+  final User? me;
   final DateTime now;
   final ValueChanged<String> onSearch;
   final ValueChanged<Discussion> onOpen;
@@ -105,41 +114,10 @@ class DiscussionListView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 78, 15, 12),
-              child: Text(
-                'Discussion',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: -1,
-                  color: c.textStrong,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
-              child: SizedBox(
-                height: 32,
-                child: TextField(
-                  onChanged: onSearch,
-                  style: TextStyle(fontSize: 14, color: c.textStrong),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: c.surfaceRaised,
-                    contentPadding: EdgeInsets.zero,
-                    hintText: 'Search by task name or code',
-                    hintStyle: TextStyle(color: c.textSubtle),
-                    prefixIcon: Icon(Icons.search, color: c.iconDefault),
-                    prefixIconConstraints: const BoxConstraints(minWidth: 32),
-                    border: const OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(100)),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            top,
+            // Nothing to search until something is listed.
+            if (query.isNotEmpty || (l?.discussions.isNotEmpty ?? false))
+              SearchPill(onChanged: onSearch),
             Expanded(
               child: switch (l) {
                 null when failed => Align(
@@ -149,17 +127,14 @@ class DiscussionListView extends StatelessWidget {
                     onRetry: onRetry ?? () {},
                   ),
                 ),
-                null => const Center(child: CircularProgressIndicator()),
-                DiscussionList(discussions: []) => Padding(
-                  padding: const EdgeInsets.fromLTRB(15, 24, 15, 0),
-                  child: Text(
-                    query.trim().isEmpty
-                        ? "No discussions yet. A task's comments show here."
-                        : 'No discussions match “${query.trim()}”.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 15, color: c.textMuted),
-                  ),
-                ),
+                null => const RowsSkeleton(),
+                DiscussionList(discussions: []) =>
+                  query.trim().isEmpty
+                      ? const EmptyPage(
+                          'No discussions yet',
+                          hint: "A task's comments show here",
+                        )
+                      : EmptyPage('No discussions match “${query.trim()}”'),
                 _ => ListView(
                   padding: const EdgeInsets.fromLTRB(15, 8, 15, 16),
                   children: [
@@ -199,7 +174,7 @@ class _Row extends StatelessWidget {
   });
 
   final Discussion d;
-  final User me;
+  final User? me;
   final DateTime now;
   final VoidCallback onTap;
 
@@ -207,8 +182,12 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final unread = d.unread > 0;
-    final mine = d.lastAuthor.id == me.id;
-    final text = d.lastBody.isEmpty ? 'sent an attachment' : d.lastBody;
+    final mine = d.lastAuthor.id == me?.id;
+    final text = d.lastBody.isNotEmpty
+        ? d.lastBody
+        : d.lastFiles > 1
+        ? 'sent ${d.lastFiles} files'
+        : 'sent a file';
     return Material(
       // The frame's #1C1C1C: a step from the page towards raised.
       color: unread
@@ -223,12 +202,7 @@ class _Row extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              UserAvatar(
-                d.lastAuthor,
-                mine: mine,
-                size: 32,
-                tone: AvatarTone.colorful,
-              ),
+              UserAvatar(d.lastAuthor, mine: mine, size: 32),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -249,7 +223,10 @@ class _Row extends StatelessWidget {
                       '${mine ? 'You' : d.lastAuthor.name}: $text',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: c.textDefault),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: unread ? c.textDefault : c.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -414,62 +391,63 @@ class _ConversationViewState extends State<ConversationView> {
                 label: 'DISCUSSION',
               ),
             ),
-            InkWell(
-              onTap: widget.onOpenTask,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(15, 8, 15, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.task.name,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -1,
-                        color: c.textStrong,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        if (widget.task.code case final code?) ...[
-                          Text(
-                            code,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: c.textStrong,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: ShapeDecoration(
-                            shape: StadiumBorder(
-                              side: BorderSide(color: c.borderDefault),
-                            ),
-                          ),
-                          child: Text(
-                            widget.place,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: c.textStrong,
-                            ),
-                          ),
+            if (!widget.state.failed)
+              InkWell(
+                onTap: widget.onOpenTask,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(15, 8, 15, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.task.name,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -1,
+                          color: c.textStrong,
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      Row(
+                        children: [
+                          if (widget.task.code case final code?) ...[
+                            Text(
+                              code,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: c.textStrong,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: ShapeDecoration(
+                              shape: StadiumBorder(
+                                side: BorderSide(color: c.borderDefault),
+                              ),
+                            ),
+                            child: Text(
+                              widget.place,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: c.textStrong,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             Expanded(
               child: widget.state.failed
                   ? Align(

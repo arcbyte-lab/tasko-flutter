@@ -270,6 +270,8 @@ void main() {
     );
     expect(relativeTime(now.subtract(const Duration(hours: 2)), now), '2h ago');
     expect(relativeTime(now.subtract(const Duration(days: 3)), now), '3d ago');
+    expect(relativeTime(now.subtract(const Duration(days: 7)), now), '1w ago');
+    expect(relativeTime(now.subtract(const Duration(days: 34)), now), '4w ago');
     expect(relativeTime(DateTime(2026, 9, 1), now), 'Sep 1');
   });
 

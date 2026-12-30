@@ -50,6 +50,10 @@ class _AppShellState extends State<AppShell> {
     setState(() {});
   }
 
+  void _home() {
+    if (mounted) setState(() => _tab = NavTab.home);
+  }
+
   @override
   Widget build(BuildContext context) {
     final link = widget.link?.value;
@@ -69,8 +73,8 @@ class _AppShellState extends State<AppShell> {
           keyboardOpen: keyboardOpen,
         ),
         NavTab.home => HomePanel(keyboardOpen: keyboardOpen),
-        NavTab.discussion => const DiscussionTab(),
-        NavTab.media => const MediaTab(),
+        NavTab.discussion => DiscussionTab(onHome: _home),
+        NavTab.media => MediaTab(onHome: _home),
         NavTab.account => AccountTab(
           onLogOut: widget.onLogOut,
           user: user,
@@ -78,12 +82,10 @@ class _AppShellState extends State<AppShell> {
           unread: context.select((HomeCubit c) => c.state.unread > 0),
           onNotifications: () async {
             // A project's row leads to Home, which now shows it.
-            if (await openNotifications(context) && mounted) {
-              setState(() => _tab = NavTab.home);
-            }
+            if (await openNotifications(context)) _home();
           },
         ),
-        NavTab.recurring => const RecurringTab(),
+        NavTab.recurring => RecurringTab(onHome: _home),
       },
       bottomNavigationBar: NavBar(
         active: _tab,

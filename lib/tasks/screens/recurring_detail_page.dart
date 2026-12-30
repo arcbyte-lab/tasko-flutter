@@ -16,6 +16,7 @@ import '../tasks_api.dart';
 import '../widgets/pickers.dart';
 import '../widgets/task_badges.dart';
 import 'rule_sheet.dart';
+import 'task_edit_parts.dart';
 import 'task_detail_page.dart';
 import 'task_sheets.dart';
 
@@ -46,7 +47,8 @@ Future<void> openRecurringDetail(
 
 /// The detail, its "…" menu and delete confirm, and edit (frames `recurring
 /// ! detail`, `! paused`, `! more-menu`, `! delete-confirm`, `! edit` and
-/// its sheets). Only a lead sees Pause or Start, Edit and the menu (0012).
+/// its sheets). Only a lead sees Edit and the menu, which holds Pause or Start,
+/// Stop recurring and Delete (0012, 0041).
 class RecurringDetailPage extends StatefulWidget {
   const RecurringDetailPage({
     super.key,
@@ -97,10 +99,12 @@ class _RecurringDetailPageState extends State<RecurringDetailPage> {
       return showToast(
         context,
         _form!.state.refusal ?? "Couldn't save the changes",
+        error: true,
+        up: aboveButtons,
       );
     }
     _stopEdit();
-    showToast(context, 'changes saved');
+    showToast(context, 'Changes saved');
     await context.read<RecurringDetailCubit>().load();
   }
 
@@ -113,6 +117,56 @@ class _RecurringDetailPageState extends State<RecurringDetailPage> {
     if (yes && mounted) await context.read<RecurringDetailCubit>().delete();
   }
 
+  Future<void> _stop(RecurringTask s) async {
+    final yes = await showRecurringStopConfirm(context, s.name);
+    if (yes && mounted) await context.read<RecurringDetailCubit>().stop();
+  }
+
+  /// Edit and "…", the same while editing.
+  List<Widget> _actions(RecurringDetailState state, RecurringTask s) {
+    final cubit = context.read<RecurringDetailCubit>();
+    VoidCallback? idle(VoidCallback f) => state.busy ? null : f;
+    return [
+      if (state.canEdit)
+        RoundButton(
+          icon: Icons.edit_outlined,
+          tooltip: _form == null ? 'Edit' : 'Stop editing',
+          active: _form != null,
+          onTap: _form == null ? () => _startEdit(s) : _stopEdit,
+        ),
+      if (state.canManage)
+        MoreMenu([
+          if (state.canPause)
+            (
+              icon: Icons.pause,
+              label: 'Pause',
+              danger: false,
+              onTap: idle(cubit.pause),
+            ),
+          if (state.canStart)
+            (
+              icon: Icons.play_arrow,
+              label: 'Start',
+              danger: false,
+              onTap: idle(cubit.start),
+            ),
+          if (state.canStop)
+            (
+              icon: Icons.cancel_outlined,
+              label: 'Stop recurring',
+              danger: false,
+              onTap: idle(() => _stop(s)),
+            ),
+          (
+            icon: Icons.delete_outline,
+            label: 'Delete',
+            danger: true,
+            onTap: idle(() => _delete(state)),
+          ),
+        ]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -120,7 +174,18 @@ class _RecurringDetailPageState extends State<RecurringDetailPage> {
     return BlocConsumer<RecurringDetailCubit, RecurringDetailState>(
       listener: (context, state) {
         if (state.deleted) Navigator.pop(context);
-        if (state.actionFailed) showToast(context, "Couldn't change it");
+        if (state.problem case final problem?) {
+          showToast(
+            context,
+            problem,
+            error: true,
+            up: _form == null ? 0 : aboveButtons,
+          );
+        }
+        // Stopped while it was being edited: nothing is left to change.
+        if (_form != null && state.schedule != null && !state.canEdit) {
+          _stopEdit();
+        }
       },
       builder: (context, state) {
         final s = state.schedule;
@@ -170,6 +235,7 @@ class _RecurringDetailPageState extends State<RecurringDetailPage> {
                   place: widget.place,
                   today: widget.today,
                   from: widget.from,
+                  actions: _actions(state, s),
                   onBack: () => Navigator.pop(context),
                   onCancel: _stopEdit,
                   onSave: _save,
@@ -178,22 +244,11 @@ class _RecurringDetailPageState extends State<RecurringDetailPage> {
               final s => _View(
                 state: state,
                 schedule: s,
-                place: widget.place,
                 today: widget.today,
+                place: widget.place,
                 from: widget.from,
                 onBack: () => Navigator.pop(context),
-                onPauseOrStart: state.busy
-                    ? null
-                    : state.canStart
-                    ? cubit.start
-                    : state.canPause
-                    ? cubit.pause
-                    : null,
-                onEdit: state.canEdit ? () => _startEdit(s) : null,
-                onStop: state.canStop && !state.busy ? cubit.stop : null,
-                onDelete: state.canManage && !state.busy
-                    ? () => _delete(state)
-                    : null,
+                actions: _actions(state, s),
                 onOpen: (t) => openTaskDetail(
                   context,
                   api: widget.api,
@@ -239,13 +294,20 @@ class _TopBar extends StatelessWidget {
   );
 }
 
-/// The title, then the rule and the division's pill.
+/// The title, then the rule and the division's pill, which moves to the far
+/// end in edit ([apart]).
 class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.rule, required this.place});
+  const _Header({
+    required this.title,
+    required this.rule,
+    required this.place,
+    this.apart = false,
+  });
 
   final Widget title;
   final Widget rule;
   final String place;
+  final bool apart;
 
   @override
   Widget build(BuildContext context) {
@@ -259,6 +321,9 @@ class _Header extends StatelessWidget {
           title,
           Row(
             spacing: 8,
+            mainAxisAlignment: apart
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.start,
             children: [
               Flexible(child: rule),
               Container(
@@ -308,11 +373,8 @@ class _View extends StatelessWidget {
     required this.place,
     required this.today,
     required this.from,
+    required this.actions,
     required this.onBack,
-    required this.onPauseOrStart,
-    required this.onEdit,
-    required this.onStop,
-    required this.onDelete,
     required this.onOpen,
   });
 
@@ -321,11 +383,8 @@ class _View extends StatelessWidget {
   final String place;
   final DateTime today;
   final String from;
+  final List<Widget> actions;
   final VoidCallback onBack;
-  final VoidCallback? onPauseOrStart;
-  final VoidCallback? onEdit;
-  final VoidCallback? onStop;
-  final VoidCallback? onDelete;
   final ValueChanged<Task> onOpen;
 
   @override
@@ -336,65 +395,7 @@ class _View extends StatelessWidget {
     final quiet = paused || s.status == RecurringStatus.ended;
     return ListView(
       children: [
-        _TopBar(
-          from: from,
-          onBack: onBack,
-          actions: [
-            if (state.canStart || state.canPause)
-              _PauseStart(paused: paused, onTap: onPauseOrStart),
-            if (onEdit != null)
-              RoundButton(
-                icon: Icons.edit_outlined,
-                tooltip: 'Edit',
-                onTap: onEdit,
-              ),
-            if (state.canManage)
-              MenuAnchor(
-                style: MenuStyle(
-                  backgroundColor: WidgetStatePropertyAll(c.surfaceRaised),
-                ),
-                menuChildren: [
-                  if (onStop != null)
-                    MenuItemButton(
-                      leadingIcon: Icon(
-                        Icons.cancel_outlined,
-                        color: c.textStrong,
-                      ),
-                      onPressed: onStop,
-                      child: Text(
-                        'Stop recurring',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: c.textStrong,
-                        ),
-                      ),
-                    ),
-                  MenuItemButton(
-                    leadingIcon: Icon(
-                      Icons.delete_outline,
-                      color: c.tintRedText,
-                    ),
-                    onPressed: onDelete,
-                    child: Text(
-                      'Delete',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: c.tintRedText,
-                      ),
-                    ),
-                  ),
-                ],
-                builder: (context, menu, _) => RoundButton(
-                  icon: Icons.more_horiz,
-                  tooltip: 'More',
-                  active: menu.isOpen,
-                  onTap: () => menu.isOpen ? menu.close() : menu.open(),
-                ),
-              ),
-          ],
-        ),
+        _TopBar(from: from, onBack: onBack, actions: actions),
         _Header(
           title: Text(s.name, style: _titleStyle(c)),
           rule: Text(_ruleLabel(s), style: _ruleStyle(c.textStrong)),
@@ -431,7 +432,6 @@ class _View extends StatelessWidget {
                 Text(d, style: TextStyle(fontSize: 15, color: c.textMuted)),
               _Occurrences(
                 occurrences: state.detail!.occurrences,
-                place: place,
                 today: today,
                 onOpen: onOpen,
               ),
@@ -439,42 +439,6 @@ class _View extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// `quick ! pause`, a hairline ring, or once paused `quick ! start`, a
-/// white pill with a dark play.
-class _PauseStart extends StatelessWidget {
-  const _PauseStart({required this.paused, this.onTap});
-
-  final bool paused;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Tooltip(
-      message: paused ? 'Start' : 'Pause',
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Container(
-          width: 36,
-          height: 28,
-          decoration: ShapeDecoration(
-            color: paused ? c.textStrong : null,
-            shape: StadiumBorder(
-              side: paused ? BorderSide.none : BorderSide(color: c.textSubtle),
-            ),
-          ),
-          child: Icon(
-            paused ? Icons.play_arrow : Icons.pause,
-            size: 20,
-            color: paused ? c.surfacePure : c.iconDefault,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -498,7 +462,7 @@ class _Chips extends StatelessWidget {
         : InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(100),
-            child: MetaChip(leading: leading, label: '$label ▾'),
+            child: MetaChip(leading: leading, label: label, opens: true),
           );
     return Wrap(
       spacing: 8,
@@ -529,13 +493,11 @@ class _Chips extends StatelessWidget {
 class _Occurrences extends StatelessWidget {
   const _Occurrences({
     required this.occurrences,
-    required this.place,
     required this.today,
     this.onOpen,
   });
 
   final List<Task> occurrences;
-  final String place;
   final DateTime today;
   final ValueChanged<Task>? onOpen;
 
@@ -589,7 +551,7 @@ class _Occurrences extends StatelessWidget {
                               color: c.textDefault,
                             ),
                           ),
-                          Text('${t.code ?? ''} . $place', style: muted),
+                          Text(t.code ?? '', style: muted),
                         ],
                       ),
                     ),
@@ -640,6 +602,7 @@ class _Edit extends StatelessWidget {
     required this.place,
     required this.today,
     required this.from,
+    required this.actions,
     required this.onBack,
     required this.onCancel,
     required this.onSave,
@@ -650,6 +613,7 @@ class _Edit extends StatelessWidget {
   final String place;
   final DateTime today;
   final String from;
+  final List<Widget> actions;
   final VoidCallback onBack;
   final VoidCallback onCancel;
   final VoidCallback onSave;
@@ -658,16 +622,6 @@ class _Edit extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final form = context.read<RecurringFormCubit>();
-    InputDecoration box() => InputDecoration(
-      filled: true,
-      fillColor: c.surfaceRaised,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: c.borderDefault),
-      ),
-    );
     return BlocBuilder<RecurringFormCubit, RecurringFormState>(
       builder: (context, f) {
         final shown = RecurringTask(
@@ -694,24 +648,14 @@ class _Edit extends StatelessWidget {
             Expanded(
               child: ListView(
                 children: [
-                  _TopBar(
-                    from: from,
-                    onBack: onBack,
-                    actions: [
-                      RoundButton(
-                        icon: Icons.edit_outlined,
-                        tooltip: 'Stop editing',
-                        active: true,
-                        onTap: onCancel,
-                      ),
-                    ],
-                  ),
+                  _TopBar(from: from, onBack: onBack, actions: actions),
                   _Header(
+                    apart: true,
                     title: TextFormField(
                       initialValue: schedule.name,
                       onChanged: form.setName,
                       style: _titleStyle(c),
-                      decoration: box(),
+                      decoration: editField(context, 'Title'),
                     ),
                     rule: InkWell(
                       onTap: () async {
@@ -736,7 +680,11 @@ class _Edit extends StatelessWidget {
                               style: _ruleStyle(c.tintBlueText),
                             ),
                           ),
-                          Icon(Icons.expand_more, color: c.tintBlueText),
+                          Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 20,
+                            color: c.iconDefault,
+                          ),
                         ],
                       ),
                     ),
@@ -759,7 +707,11 @@ class _Edit extends StatelessWidget {
                           child: Row(
                             children: [
                               PriorityBadge(f.priority),
-                              Icon(Icons.expand_more, color: c.iconDefault),
+                              Icon(
+                                Icons.keyboard_arrow_down,
+                                size: 20,
+                                color: c.iconDefault,
+                              ),
                             ],
                           ),
                         ),
@@ -813,7 +765,7 @@ class _Edit extends StatelessWidget {
                           minLines: 2,
                           maxLines: 5,
                           style: TextStyle(fontSize: 15, color: c.textMuted),
-                          decoration: box().copyWith(hintText: 'Add note'),
+                          decoration: editField(context, 'Add note'),
                         ),
                         Text(
                           'Changes apply from the next task. Tasks already '
@@ -824,7 +776,6 @@ class _Edit extends StatelessWidget {
                           opacity: 0.45,
                           child: _Occurrences(
                             occurrences: occurrences,
-                            place: place,
                             today: today,
                           ),
                         ),
@@ -834,41 +785,8 @@ class _Edit extends StatelessWidget {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 8, 15, 16),
-              child: Row(
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 44,
-                      child: OutlinedButton(
-                        onPressed: onCancel,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: c.surfaceRaised,
-                          foregroundColor: c.textDefault,
-                          side: BorderSide(color: c.borderDefault),
-                        ),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: SizedBox(
-                      height: 44,
-                      child: FilledButton(
-                        onPressed: f.canSave ? onSave : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.actionPrimary,
-                          foregroundColor: c.textOnColor,
-                        ),
-                        child: const Text('Save changes'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: 8),
+            TaskEditBar(onCancel: onCancel, onSave: f.canSave ? onSave : null),
           ],
         );
       },

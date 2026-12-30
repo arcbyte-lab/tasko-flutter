@@ -2,170 +2,160 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../widgets/chips.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/user_avatar.dart';
+import '../home_cubit.dart';
 import '../models.dart';
 import '../recurring_cubits.dart';
 import '../recurring_rules.dart';
 import '../tasks_api.dart';
-import '../widgets/create_menu.dart';
 import '../widgets/task_badges.dart';
-import 'create_task_sheet.dart';
 import 'recurring_detail_page.dart';
+import 'tab_top.dart';
 
 /// The Recurring tab (F8, frame `recurring ! setup-list ! schedule-rows`):
 /// the viewer's division's recurring tasks. Every member reads the list; a
-/// lead gets New Recurring Task in the create ring (0012; owner, 2026-12-07).
-/// The viewer is in one division (0039).
-class RecurringTab extends StatefulWidget {
-  const RecurringTab({super.key, this.now});
+/// lead makes one with the create button (0012; owner, 2026-12-07). The viewer
+/// is in one division (0039).
+class RecurringTab extends StatelessWidget {
+  const RecurringTab({super.key, required this.onHome, this.now});
+
+  final VoidCallback onHome;
 
   /// For tests; the clock otherwise.
   final DateTime? now;
 
   @override
-  State<RecurringTab> createState() => _RecurringTabState();
-}
-
-class _RecurringTabState extends State<RecurringTab> {
-  late final Future<({TaskTab? division, User me})> _who = _load();
-
-  Future<({TaskTab? division, User me})> _load() async {
-    final api = context.read<TasksApi>();
-    final (tabs, me) = (await api.myTabs(), await api.me());
-    return (
-      division: tabs.where((t) => t.kind == TabKind.division).firstOrNull,
-      me: me,
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final home = context.watch<HomeCubit>();
+    final me = home.state.user;
+    final division = home.state.tabs
+        .where((t) => t.kind == TabKind.division)
+        .firstOrNull;
     return ColoredBox(
-      color: c.surfaceBase,
+      color: AppColors.of(context).surfaceBase,
       child: SafeArea(
         bottom: false,
-        child: FutureBuilder(
-          future: _who,
-          builder: (context, snap) {
-            final who = snap.data;
-            final division = who?.division;
-            if (who == null) {
-              return snap.hasError
-                  ? const _Page(
-                      body: Center(child: Text("Couldn't load your division")),
-                    )
-                  : const _Page(body: _Skeleton());
-            }
-            if (division == null) {
-              return const _Page(
-                body: _Empty('You are in no division, so no recurring tasks'),
-              );
-            }
-            return BlocProvider(
-              create: (_) =>
-                  RecurringListCubit(context.read<TasksApi>(), division)
-                    ..load(),
-              child: _List(
-                division: division,
-                me: who.me,
-                now: widget.now ?? DateTime.now(),
+        child: me != null && division != null
+            ? BlocProvider(
+                create: (context) =>
+                    RecurringListCubit(context.read<TasksApi>(), division)
+                      ..load(),
+                child: _List(
+                  division: division,
+                  me: me,
+                  now: now ?? DateTime.now(),
+                  onHome: onHome,
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TabTop(title: 'Recurring', onHome: onHome),
+                  Expanded(
+                    child: me != null
+                        ? const EmptyPage(
+                            'You are in no division, so no recurring tasks',
+                          )
+                        : home.state.failed
+                        ? Align(
+                            alignment: Alignment.topCenter,
+                            child: RetryBanner(
+                              message: "Couldn't load recurring tasks",
+                              onRetry: home.load,
+                            ),
+                          )
+                        : const RowsSkeleton(),
+                  ),
+                ],
               ),
-            );
-          },
-        ),
       ),
     );
   }
 }
 
 class _List extends StatelessWidget {
-  const _List({required this.division, required this.me, required this.now});
+  const _List({
+    required this.division,
+    required this.me,
+    required this.now,
+    required this.onHome,
+  });
 
   final TaskTab division;
   final User me;
   final DateTime now;
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<RecurringListCubit>();
     final c = AppColors.of(context);
-    return BlocBuilder<RecurringListCubit, RecurringListState>(
-      builder: (context, state) {
-        final list = state.list;
-        return _Page(
-          division: division,
-          actions: [
-            if (list?.canManage ?? false)
-              (
-                icon: Icons.repeat,
-                label: 'New Recurring Task',
-                onTap: () async {
-                  await showCreateTaskSheet(
-                    context,
-                    api: context.read<TasksApi>(),
-                    tab: division,
-                    today: now,
-                    repeat: Repeat(weekdays: [now.weekday]),
-                  );
-                  await cubit.load();
-                },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TabTop(
+          title: 'Recurring',
+          line: PlacePill(division),
+          onHome: onHome,
+          onCreated: cubit.load,
+        ),
+        Expanded(
+          child: BlocBuilder<RecurringListCubit, RecurringListState>(
+            builder: (context, state) => switch (state.list) {
+              _ when state.failed => Align(
+                alignment: Alignment.topCenter,
+                child: RetryBanner(
+                  message: "Couldn't load recurring tasks",
+                  onRetry: cubit.retry,
+                ),
               ),
-          ],
-          body: switch (list) {
-            _ when state.failed => Align(
-              alignment: Alignment.topCenter,
-              child: RetryBanner(
-                message: "Couldn't load recurring tasks",
-                onRetry: cubit.retry,
+              null => const RowsSkeleton(),
+              (schedules: [], :final canManage) => EmptyPage(
+                'No recurring tasks yet',
+                hint: canManage ? 'Make one with the + button' : null,
               ),
-            ),
-            null => const _Skeleton(),
-            (schedules: [], canManage: _) => _Empty(
-              list.canManage
-                  ? 'No recurring tasks yet. Make one with the + button.'
-                  : 'No recurring tasks yet',
-            ),
-            (schedules: final schedules, canManage: _) => RefreshIndicator(
-              onRefresh: cubit.load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(15, 8, 15, 16),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 10),
-                    child: Text(
-                      state.counts,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.5,
-                        color: c.textMuted,
+              (:final schedules, canManage: _) => RefreshIndicator(
+                onRefresh: cubit.load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(15, 8, 15, 16),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 10),
+                      child: Text(
+                        state.counts,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.5,
+                          color: c.textMuted,
+                        ),
                       ),
                     ),
-                  ),
-                  for (final s in schedules)
-                    ScheduleRow(
-                      s,
-                      now: now,
-                      mine: s.assigneeId == me.id,
-                      onTap: () async {
-                        await openRecurringDetail(
-                          context,
-                          api: context.read<TasksApi>(),
-                          id: s.id,
-                          place: division.name,
-                          today: now,
-                        );
-                        await cubit.load();
-                      },
-                    ),
-                ],
+                    for (final s in schedules)
+                      ScheduleRow(
+                        s,
+                        now: now,
+                        mine: s.assigneeId == me.id,
+                        onTap: () async {
+                          await openRecurringDetail(
+                            context,
+                            api: context.read<TasksApi>(),
+                            id: s.id,
+                            place: division.name,
+                            today: now,
+                          );
+                          await cubit.load();
+                        },
+                      ),
+                  ],
+                ),
               ),
-            ),
-          },
-        );
-      },
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -241,105 +231,4 @@ class ScheduleRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The top bar (the create ring, for a lead), "Recurring", and the
-/// division's pill ("@tech"), as `top bar ! context-strip` draws them.
-class _Page extends StatelessWidget {
-  const _Page({this.division, this.actions = const [], required this.body});
-
-  final TaskTab? division;
-  final List<CreateAction> actions;
-  final Widget body;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final d = division;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 60,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(15, 8, 15, 14),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: actions.isEmpty ? null : CreateRing(actions: actions),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(15, 18, 15, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Recurring',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: -1,
-                  color: c.textStrong,
-                ),
-              ),
-              if (d != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 1,
-                  ),
-                  decoration: ShapeDecoration(
-                    shape: StadiumBorder(
-                      side: BorderSide(color: c.borderDefault),
-                    ),
-                  ),
-                  child: Text(
-                    '@${d.name}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: c.textStrong,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(child: body),
-      ],
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.fromLTRB(15, 14, 15, 0),
-    child: Column(
-      spacing: 16,
-      children: [
-        SkeletonBox(height: 42),
-        SkeletonBox(height: 42),
-        SkeletonBox(height: 42),
-      ],
-    ),
-  );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(15, 24, 15, 0),
-    child: Text(
-      message,
-      style: TextStyle(fontSize: 14, color: AppColors.of(context).textMuted),
-    ),
-  );
 }

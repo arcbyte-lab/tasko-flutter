@@ -3,7 +3,10 @@ import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart' show darkTheme;
 import '../../core/toast.dart';
+import '../../widgets/loading.dart';
+import '../../widgets/round_button.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
@@ -77,6 +80,9 @@ class ImageViewer extends StatefulWidget {
   State<ImageViewer> createState() => _ImageViewerState();
 }
 
+/// A toast this far up clears the caption and the dots.
+const _aboveCaption = 130.0;
+
 class _ImageViewerState extends State<ImageViewer> {
   late final _pages = PageController(initialPage: widget.index);
   late var _index = widget.index;
@@ -109,9 +115,17 @@ class _ImageViewerState extends State<ImageViewer> {
     final image = _image;
     try {
       await widget.download(image);
-      if (mounted) showToast(context, 'Saved to your photos');
+      if (mounted) {
+        showToast(context, 'Saved to your photos', up: _aboveCaption);
+      }
     } catch (_) {
-      if (mounted) showToast(context, "Couldn't save ${image.name}");
+      if (!mounted) return;
+      showToast(
+        context,
+        "Couldn't save ${image.name}",
+        error: true,
+        up: _aboveCaption,
+      );
     }
   }
 
@@ -139,8 +153,14 @@ class _ImageViewerState extends State<ImageViewer> {
     );
   }
 
+  // Black in both themes, so its buttons and banner are the dark ones.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(
+    data: darkTheme,
+    child: Builder(builder: _build),
+  );
+
+  Widget _build(BuildContext context) {
     final c = AppColors.of(context);
     final small = TextStyle(fontSize: 12, color: c.textMuted);
     final image = _image;
@@ -150,11 +170,11 @@ class _ImageViewerState extends State<ImageViewer> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(15, 8, 15, 8),
+              padding: const EdgeInsets.fromLTRB(15, 12, 15, 8),
               child: Row(
                 children: [
-                  _RoundButton(
-                    Icons.chevron_left,
+                  RoundButton(
+                    icon: Icons.chevron_left,
                     tooltip: 'Back',
                     onTap: () => Navigator.pop(context),
                   ),
@@ -165,8 +185,8 @@ class _ImageViewerState extends State<ImageViewer> {
                       style: const TextStyle(fontSize: 13, color: Colors.white),
                     ),
                   ),
-                  _RoundButton(
-                    Icons.download_outlined,
+                  RoundButton(
+                    icon: Icons.download_outlined,
                     tooltip: 'Download',
                     onTap: _download,
                   ),
@@ -208,7 +228,8 @@ class _ImageViewerState extends State<ImageViewer> {
                         key: ValueKey((i, _retries)),
                         fit: BoxFit.fitWidth,
                         width: double.infinity,
-                        errorBuilder: (_, _, _) => _RetryTile(
+                        errorBuilder: (_, _, _) => RetryBanner(
+                          message: "Couldn't load the image",
                           onRetry: () => setState(() => _retries++),
                         ),
                       ),
@@ -422,51 +443,6 @@ class _Grabber extends StatelessWidget {
     decoration: BoxDecoration(
       color: AppColors.of(context).textSubtle,
       borderRadius: BorderRadius.circular(2),
-    ),
-  );
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton(this.icon, {required this.tooltip, required this.onTap});
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: onTap,
-    // The viewer is black in both themes, so this is the dark raised tone.
-    style: IconButton.styleFrom(
-      backgroundColor: const Color(0xFF262626),
-      minimumSize: const Size(36, 36),
-      fixedSize: const Size(36, 36),
-      padding: EdgeInsets.zero,
-    ),
-    icon: Icon(icon, size: 24, color: Colors.white),
-  );
-}
-
-class _RetryTile extends StatelessWidget {
-  const _RetryTile({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: 16 / 10,
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            "Couldn't load the image",
-            style: TextStyle(fontSize: 15, color: Colors.white70),
-          ),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
-      ),
     ),
   );
 }

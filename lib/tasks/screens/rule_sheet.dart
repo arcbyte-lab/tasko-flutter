@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart' show fontFamily;
+import '../../widgets/pill_button.dart';
 import '../models.dart';
 import '../recurring_rules.dart';
 import '../task_rules.dart';
@@ -21,16 +23,9 @@ Future<RuleChoice?> showRuleSheet(
   required Repeat rule,
   required String time,
   int? day,
-}) => showModalBottomSheet<RuleChoice>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  backgroundColor: sheetFill(context),
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-  ),
-  builder: (_) => RuleSheet(rule: rule, time: time, day: day),
+}) => showPicker<RuleChoice>(
+  context,
+  RuleSheet(rule: rule, time: time, day: day),
 );
 
 enum _Ends { never, on, after }
@@ -156,7 +151,9 @@ class _RuleSheetState extends State<RuleSheet> {
         15,
         0,
         15,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
+        24 +
+            MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,7 +163,7 @@ class _RuleSheetState extends State<RuleSheet> {
             'Recurring',
             style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: c.textStrong,
             ),
           ),
@@ -187,9 +184,13 @@ class _RuleSheetState extends State<RuleSheet> {
                     value: _unit,
                     underline: const SizedBox.shrink(),
                     isDense: true,
-                    style: value,
+                    style: value.copyWith(fontFamily: fontFamily),
                     dropdownColor: c.surfaceRaised,
-                    icon: Icon(Icons.expand_more, color: c.iconDefault),
+                    icon: Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 20,
+                      color: c.iconDefault,
+                    ),
                     items: [
                       for (final u in RepeatUnit.values)
                         DropdownMenuItem(
@@ -266,6 +267,7 @@ class _RuleSheetState extends State<RuleSheet> {
                   child: _NumberField(
                     _count,
                     tooltip: 'After',
+                    muted: _ends != _Ends.after,
                     onChanged: () => setState(() => _ends = _Ends.after),
                   ),
                 ),
@@ -293,37 +295,14 @@ class _RuleSheetState extends State<RuleSheet> {
               ],
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  'Cancel',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: c.textMuted,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop<RuleChoice>(context, (
-                  rule: _rule,
-                  time: _time,
-                  day: monthly ? _number(_day, 31) : null,
-                )),
-                child: Text(
-                  'Done',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: c.tintBlueText,
-                  ),
-                ),
-              ),
-            ],
+          PillButtons(
+            onCancel: () => Navigator.pop(context),
+            label: 'Done',
+            onPressed: () => Navigator.pop<RuleChoice>(context, (
+              rule: _rule,
+              time: _time,
+              day: monthly ? _number(_day, 31) : null,
+            )),
           ),
         ],
       ),
@@ -331,7 +310,7 @@ class _RuleSheetState extends State<RuleSheet> {
   }
 }
 
-/// A 40-px field with a hairline border, as the frame draws each control.
+/// A 40-px pill with a hairline border, as the frame draws each control.
 class _Box extends StatelessWidget {
   const _Box({required this.child});
 
@@ -342,9 +321,10 @@ class _Box extends StatelessWidget {
     height: 40,
     padding: const EdgeInsets.symmetric(horizontal: 14),
     alignment: Alignment.center,
-    decoration: BoxDecoration(
-      border: Border.all(color: AppColors.of(context).borderDefault),
-      borderRadius: BorderRadius.circular(8),
+    decoration: ShapeDecoration(
+      shape: StadiumBorder(
+        side: BorderSide(color: AppColors.of(context).borderDefault),
+      ),
     ),
     child: child,
   );
@@ -355,8 +335,11 @@ class _NumberField extends StatelessWidget {
     this.controller, {
     required this.tooltip,
     required this.onChanged,
+    this.muted = false,
   });
 
+  /// It counts for nothing yet: "After" while another end is picked.
+  final bool muted;
   final TextEditingController controller;
   final String tooltip;
   final VoidCallback onChanged;
@@ -377,7 +360,9 @@ class _NumberField extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 15,
-          color: AppColors.of(context).textDefault,
+          color: muted
+              ? AppColors.of(context).textSubtle
+              : AppColors.of(context).textDefault,
         ),
         decoration: const InputDecoration.collapsed(hintText: ''),
       ),

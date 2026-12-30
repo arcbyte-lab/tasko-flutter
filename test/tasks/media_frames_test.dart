@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/fixture_tasks_api.dart';
@@ -45,9 +44,11 @@ void main() {
       MaterialApp(
         theme: theme,
         home: Scaffold(
-          body: RepositoryProvider<TasksApi>.value(
-            value: api ?? fixtureApi(today: today, viewer: viewer),
-            child: MediaTab(
+          body: inShell(
+            api ?? fixtureApi(today: today, viewer: viewer),
+            today,
+            MediaTab(
+              onHome: () {},
               now: today,
               download: (f) async {
                 if (downloadFails) throw Exception('no space');
