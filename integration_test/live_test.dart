@@ -117,7 +117,7 @@ void main() {
     Future<void> switchTo(String nik) async {
       await signOut();
       await signIn(nik);
-      await waitFor(find.text('HOME'));
+      await waitFor(find.text('Home'));
     }
 
     /// Opens a task from Home's search.
@@ -155,7 +155,7 @@ void main() {
 
     await step('Mira signs in and sees her projects', () async {
       await signIn(mira);
-      await waitFor(find.text('HOME'));
+      await waitFor(find.text('Home'));
       await waitFor(find.text('tasko-web'));
       expect(find.text('tasko-app'), findsWidgets);
       // She isn't in it; and a cancelled project leaves Home (0029).
@@ -257,7 +257,7 @@ void main() {
     await step('her notifications open, and are marked read', () async {
       await home();
       await tap(find.byTooltip('Notifications, unread'));
-      await waitFor(find.text('NOTIFICATIONS'));
+      await waitFor(find.text('Notifications'));
       await tap(find.text('Mark all read'));
       await home();
       await waitFor(find.byTooltip('Notifications'));

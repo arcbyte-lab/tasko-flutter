@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_colors.dart';
 
+/// A token's values by mode; none for the palette, which has one.
+Map<String, dynamic> _modes(Map<String, dynamic> node) {
+  final modes = node[r'$extensions']?['ai.storyteller.figcraft']?['modes'];
+  return modes is Map<String, dynamic> ? modes : const {};
+}
+
 /// v2-B4: `AppColors` equals FigCraft's variables, exported to
 /// `fixtures/tokens.json` (FigCraft `variable.export`, format dtcg). When the
 /// colour guide changes, export again; this test fails until then.
@@ -24,14 +30,16 @@ void main() {
       return Color(alpha << 24 | hex);
     }
 
-    /// A value, or a `{palette.red.500}` link to one in another collection.
-    Color resolve(Object v) {
+    /// A value, or a link to one: `{palette.red.500}`, or another token such
+    /// as `{tasko.tint.amber.bg}`, which has its own value for each [mode].
+    Color resolve(Object v, String mode) {
       if (v is String) {
         Object? node = json;
         for (final part in v.substring(1, v.length - 1).split('.')) {
           node = (node as Map<String, dynamic>)[part];
         }
-        return resolve((node as Map<String, dynamic>)[r'$value'] as Object);
+        final to = node as Map<String, dynamic>;
+        return resolve((_modes(to)[mode] ?? to[r'$value']) as Object, mode);
       }
       return color(v as Map<String, dynamic>);
     }
@@ -45,14 +53,9 @@ void main() {
           if (!node.containsKey(r'$value')) walk(node, name);
           continue;
         }
-        final modes =
-            (node[r'$extensions']?['ai.storyteller.figcraft']?['modes'] ??
-                    <String, dynamic>{})
-                as Map<String, dynamic>;
-        final one = resolve(node[r'$value'] as Object);
         out[name] = {
           for (final m in ['dark', 'light'])
-            m: modes[m] == null ? one : resolve(modes[m] as Object),
+            m: resolve((_modes(node)[m] ?? node[r'$value']) as Object, m),
         };
       }
     }

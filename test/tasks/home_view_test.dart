@@ -83,13 +83,13 @@ void main() {
       testWidgets('home ! default: title, name and role, chips, calendar, '
           'groups and the workbench card', (tester) async {
         await pump(tester, theme);
-        expect(find.text('HOME'), findsOneWidget);
+        expect(find.text('Home'), findsOneWidget);
         expect(find.text('Mira'), findsOneWidget);
         expect(find.text('Member @tech'), findsOneWidget);
         expect(
           texts(tester, find.byType(TabChips)),
-          ['All Tasks', 'tasko-web', 'tasko-app', 'old-site'],
-          reason: 'no division, no Private, no cancelled project (0033, 0029)',
+          ['All Tasks', 'tech', 'tasko-web', 'tasko-app', 'old-site'],
+          reason: 'no Private, no cancelled project (0033, 0029)',
         );
         expect(find.text('October 2026'), findsOneWidget);
         for (final g in ['OVERDUE', 'TOMORROW']) {
@@ -107,6 +107,46 @@ void main() {
           scrollable: list(),
         );
         expect(find.text('LATER'), findsOneWidget);
+      });
+
+      testWidgets('only a chip with a menu has a ring (v2-B47)', (
+        tester,
+      ) async {
+        await pump(tester, theme);
+        for (final (name, ring) in [
+          ('All Tasks', false),
+          ('tech', false),
+          ('tasko-web', true),
+        ]) {
+          expect(
+            find.byKey(ValueKey('ring $name')),
+            ring ? findsOneWidget : findsNothing,
+            reason: name,
+          );
+        }
+      });
+
+      testWidgets('a division chip lists only that division\'s own tasks '
+          '(v2-A66)', (tester) async {
+        await pump(tester, theme);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(TabChips),
+            matching: find.text('tech'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(cubit.state.activeTab?.kind, TabKind.division);
+        final projects = {
+          for (final MapEntry(key: tab, value: tasks)
+              in cubit.state.tasksByTab.entries)
+            if (tab.kind == TabKind.project) ...tasks.map((t) => t.id),
+        };
+        expect(cubit.state.tasks, isNotEmpty);
+        expect(
+          cubit.state.tasks.map((t) => t.id).toSet(),
+          isNot(anyElement(isIn(projects))),
+        );
       });
 
       testWidgets('days show rings: one arc per kind of task due (0021)', (
@@ -152,11 +192,11 @@ void main() {
         expect(day(12), findsNothing);
       });
 
-      testWidgets('home ! empty: All Tasks only, no rings, the message', (
+      testWidgets('home ! empty: no projects, no rings, the message', (
         tester,
       ) async {
         await pump(tester, theme, viewer: 'indra');
-        expect(texts(tester, find.byType(TabChips)), ['All Tasks']);
+        expect(texts(tester, find.byType(TabChips)), ['All Tasks', 'design']);
         for (final d in [4, 7, 13]) {
           expect(ringOf(tester, d), isEmpty, reason: 'Oct $d');
         }
@@ -171,11 +211,12 @@ void main() {
         await pump(tester, theme);
         await tester.tap(find.byType(WorkbenchCard));
         await tester.pumpAndSettle();
-        expect(find.text('MY WORKBENCH'), findsOneWidget);
+        expect(find.text('My Workbench'), findsOneWidget);
         expect(texts(tester, find.byType(WorkloadRow)), counts);
         expect(texts(tester, find.byType(TabChips)), [
           'My Tasks',
           'Private',
+          'tech',
           'tasko-web',
           'tasko-app',
           'old-site',

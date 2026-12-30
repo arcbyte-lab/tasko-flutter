@@ -5,10 +5,9 @@ import '../../core/theme/app_colors.dart';
 /// One item of the create menu.
 typedef CreateAction = ({IconData icon, String label, VoidCallback onTap});
 
-/// The top bar's create ring (B39, frame `overlay ! create-menu`): a raised
-/// button in a hairline ring. Tapping it opens [actions] in a card under
-/// it; the button stays pressed while the menu is open, and a tap anywhere
-/// else closes it.
+/// The top bar's create ring (B39, frame `overlay ! create-menu`): a blue
+/// button in a ring. Tapping it opens [actions] in a card under it; the button
+/// is darker while the menu is open, and a tap anywhere else closes it.
 class CreateRing extends StatefulWidget {
   const CreateRing({super.key, required this.actions});
 
@@ -78,16 +77,12 @@ class _CreateRingState extends State<CreateRing> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: ShapeDecoration(
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: _open ? c.surfaceRaisedPressed : c.borderDefault,
-          ),
-        ),
+        shape: StadiumBorder(side: BorderSide(color: c.borderRing)),
       ),
       child: Tooltip(
         message: 'Create',
         child: Material(
-          color: _open ? c.surfaceRaisedPressed : c.surfaceRaised,
+          color: _open ? c.actionPrimaryPressed : c.actionPrimary,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -98,7 +93,7 @@ class _CreateRingState extends State<CreateRing> {
               child: Icon(
                 Icons.add_box_outlined,
                 size: 22,
-                color: c.iconDefault,
+                color: c.textOnColor,
               ),
             ),
           ),

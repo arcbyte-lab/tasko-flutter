@@ -30,24 +30,70 @@ class RetryBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(15, 8, 15, 0),
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: c.tintRedBg,
-        border: Border.all(color: c.tintRedBorder),
-        borderRadius: BorderRadius.circular(12),
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(15, 8, 15, 0),
+        padding: const EdgeInsets.fromLTRB(17, 12, 12, 12),
+        decoration: BoxDecoration(
+          color: c.tintRedBg,
+          border: Border.all(color: c.tintRedBorder),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0,
+                  color: c.tintRedText,
+                ),
+              ),
+            ),
+            SmallPill('Retry', onTap: onRetry),
+          ],
+        ),
       ),
-      child: Row(
-        children: [
-          Expanded(
+    );
+  }
+}
+
+/// The hi-fi's small grey button: Retry, Load more.
+class SmallPill extends StatelessWidget {
+  const SmallPill(this.label, {super.key, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: c.surfaceRaised,
+        shape: StadiumBorder(side: BorderSide(color: c.borderDefault)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
             child: Text(
-              message,
-              style: TextStyle(fontSize: 14, color: c.tintRedText),
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                height: 17 / 13,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w500,
+                color: c.textStrong,
+              ),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
+        ),
       ),
     );
   }

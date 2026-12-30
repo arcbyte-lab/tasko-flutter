@@ -36,7 +36,7 @@ void main() {
   });
 
   test('home opens on All Tasks, then the projects; My Workbench has My '
-      'Tasks, Private, then the projects (0033)', () {
+      'Tasks, Private, then the same (0033, v2-B47)', () {
     expect(cubit.state.tabs.map((t) => t.name), [
       'my tasks',
       'all tasks',
@@ -49,6 +49,7 @@ void main() {
     expect(cubit.state.activeTab, TaskTab.allTasks);
     expect(cubit.state.homeTabs, [
       TaskTab.allTasks,
+      tab('tech'),
       tab('tasko-web'),
       tab('tasko-app'),
       tab('old-site'),
@@ -56,6 +57,7 @@ void main() {
     expect(cubit.state.workspaceTabs, [
       TaskTab.myTasks,
       TaskTab.private,
+      tab('tech'),
       tab('tasko-web'),
       tab('tasko-app'),
       tab('old-site'),

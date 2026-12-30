@@ -46,17 +46,21 @@ class HomeState {
   final List<TaskTab> tabs;
   final TaskTab? activeTab;
 
-  List<TaskTab> get _projects =>
-      tabs.where((t) => t.kind == TabKind.project).toList();
+  List<TaskTab> _of(TabKind kind) => tabs.where((t) => t.kind == kind).toList();
 
-  /// Home's chips: All Tasks, then each project (decision 0033).
-  List<TaskTab> get homeTabs => [TaskTab.allTasks, ..._projects];
+  /// Home's chips: All Tasks, then each division (v2-B47) and project.
+  List<TaskTab> get homeTabs => [
+    TaskTab.allTasks,
+    ..._of(TabKind.division),
+    ..._of(TabKind.project),
+  ];
 
-  /// My Workbench's chips: My Tasks, Private, then each project.
+  /// My Workbench's chips: My Tasks, Private, then the same.
   List<TaskTab> get workspaceTabs => [
     TaskTab.myTasks,
-    ...tabs.where((t) => t.kind == TabKind.private),
-    ..._projects,
+    ..._of(TabKind.private),
+    ..._of(TabKind.division),
+    ..._of(TabKind.project),
   ];
 
   /// My Workspace is pulled down over home.

@@ -234,6 +234,9 @@ class HomePanel extends StatelessWidget {
               onToggleCompleted: cubit.toggleCompleted,
               onSearch: (q) => q.isEmpty ? cubit.stopSearch() : cubit.search(q),
               createActions: createActions(context, state),
+              onHoldProject: (project, chip) =>
+                  openProjectMenu(context, state, project, chip),
+              onNotifications: () => openNotifications(context),
               onOpen: (task) => _openTask(context, state, task),
             )
           : HomeView(

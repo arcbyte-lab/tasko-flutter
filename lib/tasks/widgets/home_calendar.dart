@@ -68,45 +68,49 @@ class HomeCalendar extends StatelessWidget {
         showsWeek ? onWeekChange(step) : onMonthChange(step);
       },
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 8, 15, 8),
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 9),
         child: Column(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${monthNames[shown.month - 1]} ',
-                          style: TextStyle(color: c.textStrong),
-                        ),
-                        TextSpan(
-                          text: '${shown.year}',
-                          style: TextStyle(color: c.textMuted),
-                        ),
-                      ],
-                    ),
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: onToday,
-                  child: Text(
-                    'TODAY',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: c.tintBlueText,
+            // Frame: 52 tall, the title 14 from the top.
+            SizedBox(
+              height: 52,
+              child: Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${monthNames[shown.month - 1]} ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: c.textStrong,
+                            ),
+                          ),
+                          TextSpan(
+                            text: '${shown.year}',
+                            style: TextStyle(color: c.textMuted),
+                          ),
+                        ],
+                      ),
+                      style: const TextStyle(fontSize: 22),
                     ),
                   ),
-                ),
-              ],
+                  TextButton(
+                    onPressed: onToday,
+                    child: Text(
+                      'TODAY',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: c.tintBlueText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
             Row(
               children: [
                 for (final l in _letters)
@@ -114,13 +118,16 @@ class HomeCalendar extends StatelessWidget {
                     child: Center(
                       child: Text(
                         l,
-                        style: TextStyle(fontSize: 11, color: c.textMuted),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: c.textMuted,
+                        ),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 4),
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               alignment: Alignment.topCenter,
@@ -181,18 +188,18 @@ class HomeCalendar extends StatelessWidget {
                 width: 36,
                 height: 36,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                // A filled day is 28 wide: a gap inside its ring, as drawn.
+                decoration: ShapeDecoration(
                   color: fill,
-                  // A filled day keeps a gap inside its ring, as drawn.
-                  border: marks.isEmpty || fill == null
-                      ? null
-                      : Border.all(color: c.surfaceBase, width: 3),
+                  shape: CircleBorder(
+                    side: BorderSide(color: c.surfaceBase, width: 4),
+                  ),
                 ),
                 child: Text(
                   '${date.day}',
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 15,
+                    fontWeight: isToday ? FontWeight.w500 : null,
                     color: isToday
                         ? c.textOnColor
                         : outside

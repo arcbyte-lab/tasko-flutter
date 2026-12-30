@@ -67,17 +67,17 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(ringFill(tester), AppColors.dark.surfaceRaised);
+    expect(ringFill(tester), AppColors.dark.actionPrimary);
     await openMenu(tester);
     expect(find.text('New Project'), findsOneWidget);
     expect(find.text('New Task'), findsOneWidget);
     expect(find.text('New Recurring Task'), findsOneWidget);
-    expect(ringFill(tester), AppColors.dark.surfaceRaisedPressed);
+    expect(ringFill(tester), AppColors.dark.actionPrimaryPressed);
 
     await tester.tapAt(const Offset(20, 600));
     await tester.pumpAndSettle();
     expect(find.text('New Task'), findsNothing);
-    expect(ringFill(tester), AppColors.dark.surfaceRaised);
+    expect(ringFill(tester), AppColors.dark.actionPrimary);
   });
 
   testWidgets('a plain member gets New Task only (0010, 0012)', (tester) async {
