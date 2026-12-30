@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/back_pill.dart';
 import '../../widgets/loading.dart';
+import '../../core/file_access.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../models.dart';
@@ -298,10 +299,16 @@ Future<void> openOutside(
   MediaFile f, {
   double up = 0,
 }) async {
-  final ok = await launchUrl(
-    Uri.parse(f.url),
-    mode: LaunchMode.externalApplication,
-  );
+  final Uri address;
+  try {
+    address = await addressForOtherApps(f.url);
+  } catch (_) {
+    if (context.mounted) {
+      showToast(context, "Couldn't open ${f.name}", error: true, up: up);
+    }
+    return;
+  }
+  final ok = await launchUrl(address, mode: LaunchMode.externalApplication);
   if (!ok && context.mounted) {
     showToast(context, 'No app can open ${f.name}', error: true, up: up);
   }
@@ -624,6 +631,7 @@ class FileCell extends StatelessWidget {
                 child: file.type == MediaType.image
                     ? Image.network(
                         file.url,
+                        headers: fileHeaders(file.url),
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => Center(
                           child: Icon(

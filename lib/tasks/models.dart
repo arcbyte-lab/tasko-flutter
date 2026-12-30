@@ -468,7 +468,7 @@ class Proof {
     this.size,
   });
 
-  /// The link, or a signed link to the uploaded file.
+  /// The link, or the uploaded file's address, which needs `fileHeaders`.
   final String url;
   final User author;
   final DateTime createdAt;
@@ -678,8 +678,8 @@ class TaskFolder {
 
 enum MediaType { image, document, link }
 
-/// One of a task's files: an attachment or a proof. [url] is a signed link
-/// that needs no login, or the link itself when [type] is a link.
+/// One of a task's files: an attachment or a proof. [url] is its
+/// address, which needs `fileHeaders`, or the link when [type] is a link.
 class MediaFile {
   const MediaFile({
     required this.id,
