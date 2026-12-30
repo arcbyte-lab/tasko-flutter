@@ -291,6 +291,7 @@ void main() {
 
     await step('Ana makes one, and it is listed', () async {
       await switchTo(ana);
+      await waitFor(find.byType(HomeCalendar)); // who may create what
       await tap(find.byTooltip('Recurring'));
       await tap(find.byTooltip('Create'));
       await tap(find.text('New Recurring Task'));
