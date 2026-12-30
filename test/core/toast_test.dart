@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/core/toast.dart';
 
 void main() {
@@ -14,6 +15,7 @@ void main() {
     late BuildContext context;
     await tester.pumpWidget(
       MaterialApp(
+        theme: darkTheme,
         home: Builder(
           builder: (c) {
             context = c;

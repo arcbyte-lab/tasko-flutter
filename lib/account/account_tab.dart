@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart' show fontFamily;
 import '../core/theme/appearance_cubit.dart';
 import '../core/toast.dart';
 import '../tasks/models.dart';
@@ -25,7 +26,13 @@ class AccountTab extends StatefulWidget {
     required this.onLogOut,
     this.user,
     this.tabs = const [],
+    this.unread = false,
+    this.onNotifications,
   });
+
+  /// For the bell on the pages under it.
+  final bool unread;
+  final VoidCallback? onNotifications;
 
   final VoidCallback onLogOut;
 
@@ -58,25 +65,36 @@ class _AccountTabState extends State<AccountTab> {
                 context.read<SessionCubit>().userChanged(user);
                 context.read<HomeCubit>().userChanged(user);
                 back();
-                showToast(context, 'Profile updated');
+                showToast(context, 'Profile updated', up: aboveNavBar);
               },
-              // Every login ended on the server (0039): back to login.
-              onEmailChanged: (_) => context.read<SessionCubit>().forget(),
               // The nav bar's avatar follows at once; the page stays.
               onPhotoChanged: (user) {
                 context.read<SessionCubit>().userChanged(user);
                 context.read<HomeCubit>().userChanged(user);
               },
             ),
-            child: EditProfilePage(role: roleLabel(widget.tabs), onBack: back),
+            child: EditProfilePage(
+              role: roleLabel(widget.tabs),
+              onBack: back,
+              unread: widget.unread,
+              onNotifications: widget.onNotifications,
+            ),
           ),
-          _Page.appearance => AppearancePage(onBack: back),
+          _Page.appearance => AppearancePage(
+            onBack: back,
+            unread: widget.unread,
+            onNotifications: widget.onNotifications,
+          ),
           _Page.password => ChangePasswordPage(
             onChange: (current, next) async {
               await context.read<TasksApi>().changePassword(current, next);
-              if (context.mounted) showToast(context, 'Password updated');
+              if (context.mounted) {
+                showToast(context, 'Password updated', up: aboveNavBar);
+              }
             },
             onBack: back,
+            unread: widget.unread,
+            onNotifications: widget.onNotifications,
           ),
         },
       );
@@ -95,7 +113,6 @@ class _AccountTabState extends State<AccountTab> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w500,
-          letterSpacing: 0.18,
           color: c.textMuted,
         ),
       ),
@@ -113,59 +130,63 @@ class _AccountTabState extends State<AccountTab> {
       color: c.surfaceBase,
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          // Frame `account ! main`: an empty actions strip (60), then the
-          // context strip's 18 above the title.
-          padding: const EdgeInsets.fromLTRB(15, 78, 15, 24),
-          children: [
-            Text(
-              'My Account',
-              style: TextStyle(
-                fontSize: 28,
-                // The frame's title box: 36 tall.
-                height: 36 / 28,
-                fontWeight: FontWeight.w500,
-                letterSpacing: -1,
-                color: c.textStrong,
+        // The hi-fi's own spacing, not Material's wider one.
+        child: DefaultTextStyle(
+          style: const TextStyle(fontFamily: fontFamily),
+          child: ListView(
+            // Frame `account ! main`: an empty actions strip (60), then the
+            // context strip's 18 above the title.
+            padding: const EdgeInsets.fromLTRB(15, 78, 15, 24),
+            children: [
+              Text(
+                'My Account',
+                style: TextStyle(
+                  fontSize: 28,
+                  // The frame's title box: 36 tall.
+                  height: 36 / 28,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -1,
+                  color: c.textStrong,
+                ),
               ),
-            ),
-            if (user != null) ViewerLine(user: user, tabs: widget.tabs),
-            const SizedBox(height: 28),
-            label('PROFILE'),
-            card([
-              _Row(
-                icon: Icons.person_outline,
-                label: 'Edit profile',
-                onTap: user == null
-                    ? null
-                    : () => setState(() => _page = _Page.profile),
-              ),
-              _Row(
-                icon: Icons.lock_outline,
-                label: 'Change password',
-                onTap: () => setState(() => _page = _Page.password),
-              ),
-            ]),
-            const SizedBox(height: 20),
-            label('PREFERENCES'),
-            card([
-              _Row(
-                icon: Icons.dark_mode_outlined,
-                label: 'Appearance',
-                value: theme,
-                onTap: () => setState(() => _page = _Page.appearance),
-              ),
-            ]),
-            const SizedBox(height: 20),
-            card([
-              _Row(
-                icon: Icons.logout,
-                label: 'Log out',
-                danger: true,
-                onTap: widget.onLogOut,
-              ),
-            ]),
-          ],
+              if (user != null) ViewerLine(user: user, tabs: widget.tabs),
+              const SizedBox(height: 28),
+              label('PROFILE'),
+              card([
+                _Row(
+                  icon: Icons.person_outline,
+                  label: 'Edit profile',
+                  onTap: user == null
+                      ? null
+                      : () => setState(() => _page = _Page.profile),
+                ),
+                _Row(
+                  icon: Icons.lock_outline,
+                  label: 'Change password',
+                  onTap: () => setState(() => _page = _Page.password),
+                ),
+              ]),
+              const SizedBox(height: 20),
+              label('PREFERENCES'),
+              card([
+                _Row(
+                  icon: Icons.dark_mode_outlined,
+                  label: 'Appearance',
+                  value: theme,
+                  onTap: () => setState(() => _page = _Page.appearance),
+                ),
+              ]),
+              const SizedBox(height: 20),
+              card([
+                _Row(
+                  icon: Icons.logout,
+                  label: 'Log out',
+                  danger: true,
+                  onTap: widget.onLogOut,
+                ),
+              ]),
+            ],
+          ),
         ),
       ),
     );

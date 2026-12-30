@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' show ClientException;
+import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/main.dart';
 import 'package:tasko/tasks/http_tasks_api.dart';
 
@@ -10,7 +11,11 @@ void main() {
   ) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+      MaterialApp(
+        theme: darkTheme,
+        navigatorKey: navigator,
+        home: const Scaffold(),
+      ),
     );
     showModalBottomSheet<void>(
       context: navigator.currentContext!,

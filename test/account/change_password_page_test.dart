@@ -5,8 +5,10 @@ import 'package:tasko/account/account_tab.dart';
 import 'package:tasko/account/change_password_page.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/core/theme/appearance_cubit.dart';
+import 'package:tasko/tasks/http_tasks_api.dart' show ApiException;
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/widgets/back_pill.dart';
+import 'package:tasko/widgets/labeled_field.dart';
 
 import '../fixture.dart';
 
@@ -79,7 +81,7 @@ void main() {
         ]) {
           expect(find.text(label), findsOneWidget);
         }
-        expect(find.text('At least 8 characters.'), findsOneWidget);
+        expect(find.text('At least 12 characters.'), findsOneWidget);
         expect(updateOn(tester), isFalse); // empty
 
         await fill(tester, 'password', 'short', 'short');
@@ -101,6 +103,57 @@ void main() {
         await tester.pump();
         expect(find.text('The current password is wrong'), findsOneWidget);
         expect(backs, 0);
+      });
+
+      testWidgets('each refusal stands under the field it is about', (
+        tester,
+      ) async {
+        await show(tester);
+        ApiException? refusal;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: ChangePasswordPage(
+              onChange: (_, _) async => throw refusal!,
+              onBack: () {},
+            ),
+          ),
+        );
+        String? under(String key) => tester
+            .widget<LabeledField>(
+              find.ancestor(
+                of: find.byKey(Key(key)),
+                matching: find.byType(LabeledField),
+              ),
+            )
+            .error;
+        Future<void> refuse(ApiException e) async {
+          refusal = e;
+          await fill(tester, 'password', 'password12345', 'password12345');
+          await tester.tap(find.text('Update password'));
+          await tester.pump();
+        }
+
+        await refuse(const ApiException(401, 'The current password is wrong'));
+        expect(under('current-password'), 'The current password is wrong');
+        expect(under('new-password'), isNull);
+
+        await refuse(
+          const ApiException(
+            400,
+            'The given new password has appeared in a data leak. Please choose '
+            'a different new password.',
+          ),
+        );
+        expect(under('current-password'), isNull);
+        expect(
+          under('new-password'),
+          'This password was found in a data leak. Choose another one.',
+        );
+
+        await refuse(const ApiException(500, 'Internal Server Error'));
+        expect(under('new-password'), isNull);
+        expect(find.text('Internal Server Error'), findsOneWidget);
       });
 
       testWidgets('from Account: Cancel and a change both go back', (

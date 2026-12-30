@@ -133,8 +133,16 @@ class HttpTasksApi implements TasksApi {
   Future<User> me() async => _user(await _get('/me'));
 
   @override
-  Future<User> updateMe({String? name, String? email}) async =>
-      _user(await _send('PATCH', '/me', {'name': ?name, 'email': ?email}));
+  Future<User> rename(String name) async =>
+      _user(await _send('PATCH', '/me', {'name': name}));
+
+  @override
+  Future<void> sendEmailCode(String email) =>
+      _send('POST', '/me/email', {'email': email});
+
+  @override
+  Future<User> confirmEmail(String code) async =>
+      _user(await _send('POST', '/me/email/confirm', {'code': code}));
 
   @override
   Future<List<TaskTab>> myTabs() async => [

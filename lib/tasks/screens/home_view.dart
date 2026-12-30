@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../notifications/bell_button.dart';
 import '../../widgets/back_pill.dart';
 import '../../core/theme/app_colors.dart';
 import '../home_cubit.dart';
@@ -8,7 +9,6 @@ import '../task_rules.dart';
 import '../widgets/create_menu.dart';
 import '../widgets/home_calendar.dart';
 import '../../widgets/loading.dart';
-import '../../widgets/round_button.dart';
 import '../widgets/task_row.dart';
 
 /// Home v2 (B38, B41), frames `home ! empty`, `home ! default` and
@@ -213,35 +213,7 @@ class HomeTitle extends StatelessWidget {
                 ?leading,
                 const Spacer(),
                 if (bell != null) ...[
-                  RoundButton(
-                    size: const Size(36, 28),
-                    tooltip: unread ? 'Notifications, unread' : 'Notifications',
-                    onTap: bell,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          Icons.notifications_none,
-                          size: 22,
-                          color: c.iconDefault,
-                        ),
-                        if (unread)
-                          Positioned(
-                            right: 1,
-                            top: 1,
-                            child: Container(
-                              key: const Key('bell-dot'),
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: c.actionDanger,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  BellButton(unread: unread, onTap: bell),
                   const SizedBox(width: 6),
                 ],
                 CreateRing(actions: createActions),

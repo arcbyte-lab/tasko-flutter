@@ -24,9 +24,9 @@ class _Slow extends FixtureTasksApi {
   final answer = Completer<void>();
 
   @override
-  Future<User> updateMe({String? name, String? email}) async {
+  Future<User> rename(String name) async {
     await answer.future;
-    return super.updateMe(name: name, email: email);
+    return super.rename(name);
   }
 }
 
@@ -180,13 +180,76 @@ void main() {
         expect(find.text('That email is already in use'), findsNothing);
       });
 
-      testWidgets('an email change signs out', (tester) async {
-        await open(tester);
+      Future<void> askCode(WidgetTester tester) async {
         await tester.enterText(field('profile-email'), 'mira.l@arcbyte.dev');
         await tester.pump();
         await tester.tap(find.text('Save changes'));
+        await tester.pumpAndSettle(const Duration(milliseconds: 100));
+        expect(find.text('CHECK YOUR NEW EMAIL'), findsOneWidget);
+      }
+
+      bool verifyOn(WidgetTester tester) => tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Verify'))
+          .enabled;
+
+      testWidgets('a new email: its code, then both are saved', (tester) async {
+        await open(tester);
+        await tester.enterText(field('profile-name'), 'Mira L');
+        await askCode(tester);
+        expect(
+          find.text(
+            'Enter the 6-digit code sent to mira.l@arcbyte.dev. '
+            'It expires in 10 minutes.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Resend code in'), findsOneWidget);
+        expect(verifyOn(tester), isFalse);
+        expect(session.state.user?.email, 'mira@arcbyte.dev');
+
+        await tester.enterText(field('email-code'), '000000');
+        await tester.pump();
+        await tester.tap(find.text('Verify'));
+        await tester.pump();
+        expect(find.text('Incorrect code'), findsOneWidget);
+
+        await tester.enterText(field('email-code'), '481923');
+        await tester.pump();
+        expect(find.text('Incorrect code'), findsNothing);
+        await tester.tap(find.text('Verify'));
         await tester.pumpAndSettle();
-        expect(session.state.status, SessionStatus.loggedOut);
+        expect(find.text('CHECK YOUR NEW EMAIL'), findsNothing);
+        expect(find.text('My Account'), findsOneWidget);
+        expect(find.text('Profile updated'), findsOneWidget);
+        expect(session.state.status, SessionStatus.loggedIn);
+        expect(session.state.user?.email, 'mira.l@arcbyte.dev');
+        expect(session.state.user?.name, 'Mira L');
+        await tester.pump(const Duration(seconds: 5));
+      });
+
+      testWidgets('Cancel on the code: back to the form, nothing saved', (
+        tester,
+      ) async {
+        final api = await open(tester);
+        await tester.enterText(field('profile-name'), 'Mira L');
+        await askCode(tester);
+        await tester.tap(find.text('Cancel').last);
+        await tester.pumpAndSettle();
+        expect(find.byType(EditProfilePage), findsOneWidget);
+        expect(text(tester, 'profile-email'), 'mira.l@arcbyte.dev');
+        expect((await api.me()).name, 'Mira');
+      });
+
+      testWidgets('pulled down or tapped away, only the sheet closes', (
+        tester,
+      ) async {
+        await open(tester);
+        await askCode(tester);
+        await tester.tapAt(const Offset(200, 60));
+        await tester.pumpAndSettle();
+        expect(find.text('CHECK YOUR NEW EMAIL'), findsNothing);
+        expect(find.byType(EditProfilePage), findsOneWidget);
+        expect(save(tester).onPressed, isNotNull);
       });
 
       testWidgets('Cancel drops the changes and goes back', (tester) async {

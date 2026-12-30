@@ -14,27 +14,34 @@ class _Refusing extends FixtureTasksApi {
   final int status;
 
   @override
-  Future<User> updateMe({String? name, String? email}) async =>
-      throw ApiException(status, 'no');
+  Future<User> rename(String name) async => throw ApiException(status, 'no');
 }
 
-/// v2-B12: saving the profile (0031); an email change signs out (0039).
+/// Answers each call for a code with the next of [answers]: null is yes.
+class _Codes extends FixtureTasksApi {
+  _Codes(this.answers)
+    : super.fromJson(fixtureJson(), today: DateTime(2026, 10, 7));
+
+  final List<ApiException?> answers;
+
+  @override
+  Future<void> sendEmailCode(String email) async {
+    if (answers.removeAt(0) case final e?) throw e;
+    return super.sendEmailCode(email);
+  }
+}
+
+/// v2-B12, v2-B45: saving the profile; a new email needs its code (0045).
 void main() {
   late FixtureTasksApi api;
   late ProfileCubit cubit;
   User? saved;
-  String? signedOutWith;
 
-  ProfileCubit cubitOn(FixtureTasksApi a, User me) => ProfileCubit(
-    a,
-    me,
-    onSaved: (u) => saved = u,
-    onEmailChanged: (e) => signedOutWith = e,
-  );
+  ProfileCubit cubitOn(FixtureTasksApi a, User me) =>
+      ProfileCubit(a, me, onSaved: (u) => saved = u);
 
   setUp(() async {
     saved = null;
-    signedOutWith = null;
     api = fixtureApi(today: DateTime(2026, 10, 7));
     cubit = cubitOn(api, await api.me());
   });
@@ -57,44 +64,105 @@ void main() {
     expect(cubit.state.canSave, isFalse);
   });
 
-  test('a new name is saved, and handed on; no sign-out', () async {
+  test('a new name is saved, and handed on', () async {
     cubit.nameChanged('  Mira Lestari ');
     await cubit.save();
     expect(saved?.name, 'Mira Lestari');
-    expect(signedOutWith, isNull);
     expect((await api.me()).name, 'Mira Lestari');
     expect(cubit.state.canSave, isFalse, reason: 'saved is the new loaded');
   });
 
-  test('a new email signs out, with the email to fill in', () async {
-    cubit.emailChanged('mira.l@arcbyte.dev');
-    await cubit.save();
-    expect(signedOutWith, 'mira.l@arcbyte.dev');
+  Future<ProfileCubit> waiting([List<ApiException?>? answers]) async {
+    final c = cubitOn(_Codes(answers ?? [null]), await api.me())
+      ..nameChanged('Mira L')
+      ..emailChanged(' mira.l@arcbyte.dev ');
+    addTearDown(c.close);
+    await c.save();
+    return c;
+  }
+
+  test('a new email waits for its code; nothing is saved until then', () async {
+    final c = await waiting();
+    expect(c.state.code?.resendIn, 60);
+    expect(c.state.saving, isFalse);
+    expect(saved, isNull);
+
+    await c.verify(' 481923 ');
+    expect(c.state.code, isNull);
+    expect(saved?.email, 'mira.l@arcbyte.dev');
+    expect(saved?.name, 'Mira L');
+  });
+
+  test('a wrong code stays, until typing again', () async {
+    final c = await waiting();
+    await c.verify('000000');
+    expect(c.state.code?.error, 'Incorrect code');
+    expect(c.state.code?.wrong, isTrue);
+    c.codeEdited();
+    expect(c.state.code?.error, isNull);
+    expect(c.state.code?.resendIn, 60);
     expect(saved, isNull);
   });
 
-  test('the same email in another case is saved without a sign-out', () async {
+  test('Cancel on the code keeps what was typed', () async {
+    final c = await waiting();
+    c.closeCode();
+    expect(c.state.code, isNull);
+    expect(c.state.email, ' mira.l@arcbyte.dev ');
+    expect(c.state.canSave, isTrue);
+  });
+
+  const tooSoon = ApiException(
+    429,
+    'You can ask for a new code in 42 seconds.',
+  );
+
+  test(
+    'the same address again within the minute: the code already sent',
+    () async {
+      final c = await waiting([null, tooSoon]);
+      c.closeCode();
+      await c.save();
+      expect(c.state.code?.resendIn, 42);
+    },
+  );
+
+  test('another address within the minute has to wait', () async {
+    final c = await waiting([null, tooSoon]);
+    c
+      ..closeCode()
+      ..emailChanged('other@arcbyte.dev');
+    await c.save();
+    expect(c.state.code, isNull);
+    expect(c.state.failure, tooSoon.message);
+  });
+
+  test('the server’s reasons for not sending are passed on', () async {
+    const down = ApiException(503, "Couldn't send the code. Try again.");
+    expect((await waiting([down])).state.failure, down.message);
+    const odd = ApiException(500, 'Internal Server Error');
+    expect((await waiting([odd])).state.failure, "Couldn't save your profile");
+  });
+
+  test('the same email in another case is no change', () {
     cubit.emailChanged('Mira@Arcbyte.dev');
-    await cubit.save();
-    expect(signedOutWith, isNull);
-    expect(saved?.email, 'Mira@Arcbyte.dev');
+    expect(cubit.state.canSave, isFalse);
   });
 
   test('a taken email shows under the field, until it is edited', () async {
     cubit.emailChanged('ANA@arcbyte.dev');
     await cubit.save();
-    expect(cubit.state.emailTaken, isTrue);
-    expect(cubit.state.failed, isFalse);
+    expect(cubit.state.emailError, 'That email is already in use');
+    expect(cubit.state.failure, isNull);
     expect(cubit.state.saving, isFalse);
-    expect(signedOutWith, isNull);
     cubit.emailChanged('ana2@arcbyte.dev');
-    expect(cubit.state.emailTaken, isFalse);
+    expect(cubit.state.emailError, isNull);
   });
 
   test('another failure keeps the form, for the page to toast', () async {
     final c = cubitOn(_Refusing(500), await api.me())..nameChanged('Mira L');
     await c.save();
-    expect(c.state.failed, isTrue);
+    expect(c.state.failure, "Couldn't save your profile");
     expect(c.state.name, 'Mira L');
     expect(saved, isNull);
   });

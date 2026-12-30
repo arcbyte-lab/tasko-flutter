@@ -43,6 +43,13 @@ class _AppShellState extends State<AppShell> {
           onLogOut: widget.onLogOut,
           user: user,
           tabs: tabs,
+          unread: context.select((HomeCubit c) => c.state.unread > 0),
+          onNotifications: () async {
+            // A project's row leads to Home, which now shows it.
+            if (await openNotifications(context) && mounted) {
+              setState(() => _tab = NavTab.home);
+            }
+          },
         ),
         NavTab.recurring => const RecurringTab(),
       },
