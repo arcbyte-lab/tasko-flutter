@@ -247,7 +247,19 @@ class HttpTasksApi implements TasksApi {
       assignee: json['assignee'] == null ? null : _user(json['assignee']),
       proof: proof == null ? null : toProof(proof),
       proofs: [for (final p in json['proofs'] ?? const []) toProof(p)],
-      pendingExtension: _time(json['pendingExtension']),
+      extension: switch (json['extension']) {
+        null => null,
+        final x => ExtensionRequest(
+          id: x['id'] as int,
+          by: _user(x['by']),
+          newDue: _time(x['newDue'])!,
+          reason: x['reason'] as String? ?? '',
+          rejected: x['state'] == 'rejected',
+          decidedBy: x['decidedBy'] == null ? null : _user(x['decidedBy']),
+          decisionReason: x['decisionReason'] as String?,
+        ),
+      },
+      canDecideExtension: json['canDecideExtension'] as bool? ?? false,
       reviewers: [for (final u in json['reviewers'] ?? const []) _user(u)],
       canReview: json['canReview'] as bool,
       canArchive: json['canArchive'] as bool,
@@ -332,6 +344,20 @@ class HttpTasksApi implements TasksApi {
         'newDue': _date(newDue),
         'reason': reason,
       });
+
+  @override
+  Future<Task> decideExtension(
+    Task task,
+    ExtensionRequest request, {
+    required bool approve,
+    String? reason,
+  }) async => _task(
+    await _send(
+      'POST',
+      '/tasks/${task.id}/deadline-requests/${request.id}/decision',
+      {'approve': approve, 'reason': ?reason},
+    ),
+  );
 
   @override
   Future<DiscussionList> discussions({String query = ''}) async {

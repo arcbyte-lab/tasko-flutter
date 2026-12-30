@@ -125,6 +125,14 @@ abstract interface class TasksApi {
   /// A `task_deadline_requests` row.
   Future<void> requestExtension(Task task, DateTime newDue, String reason);
 
+  /// A reviewer decides [request] (v2-A69): approving moves the due date.
+  Future<Task> decideExtension(
+    Task task,
+    ExtensionRequest request, {
+    required bool approve,
+    String? reason,
+  });
+
   /// The creator archives the task; it leaves every tab (arcbyte decision 0019).
   Future<void> archiveTask(Task task);
 
@@ -420,9 +428,12 @@ class FakeTasksApi implements TasksApi {
       assignee: assignee,
       proof: team ? _proofs[task.id]?.first : null,
       proofs: team ? [...?_proofs[task.id]] : const [],
-      pendingExtension: team
-          ? extensionRequests.where((r) => r.$1 == task.id).lastOrNull?.$2
-          : null,
+      extension: switch (team
+          ? extensionRequests.where((r) => r.$1 == task.id).lastOrNull
+          : null) {
+        null => null,
+        final r => ExtensionRequest(id: 1, by: _me, newDue: r.$2, reason: r.$3),
+      },
       canReview: team && tab == taskoWeb,
       canArchive: team && _creatorOf[task.id] == _me.id,
       canRequestExtension: team && tab != taskoWeb && task.assigneeId == _me.id,
@@ -598,6 +609,17 @@ class FakeTasksApi implements TasksApi {
     DateTime newDue,
     String reason,
   ) async => extensionRequests.add((task.id, newDue, reason));
+
+  @override
+  Future<Task> decideExtension(
+    Task task,
+    ExtensionRequest request, {
+    required bool approve,
+    String? reason,
+  }) async {
+    extensionRequests.removeWhere((r) => r.$1 == task.id);
+    return approve ? _replace(task.copyWith(dueDate: request.newDue)) : task;
+  }
 
   @override
   Future<DiscussionList> discussions({String query = ''}) async {

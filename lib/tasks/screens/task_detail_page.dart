@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../widgets/back_pill.dart';
 import '../../widgets/chips.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart' show fontFamily;
 import '../../core/toast.dart';
 import '../models.dart';
 import '../task_detail_cubit.dart';
@@ -12,11 +13,11 @@ import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../upload_rules.dart';
 import '../widgets/pickers.dart' show formatTime;
-import '../widgets/reason_sheets.dart';
 import '../widgets/task_badges.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/round_button.dart';
 import '../../widgets/task_checkbox.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/user_avatar.dart';
 import 'image_viewer.dart';
 import 'task_detail_parts.dart';
@@ -46,6 +47,12 @@ Future<void> openTaskDetail(
   );
   await cubit.close();
 }
+
+const _proofNotSent =
+    "Couldn't send the proof. Check your connection and try again";
+
+/// Clears the status card with a button in it.
+const _aboveStatusCard = 126.0;
 
 /// Wires [TaskDetailPage] to the cubit and the follow-up sheets.
 class _TaskDetailRoute extends StatelessWidget {
@@ -79,6 +86,32 @@ class _TaskDetailRoute extends StatelessWidget {
             place: state.detail!.tab.name,
           ),
         );
+
+        /// Runs an action; when it fails, says why in the server's words, or
+        /// [failed] when it couldn't be reached (rules.md).
+        Future<void> attempt(
+          Future<void> Function() action,
+          String failed, {
+          String? done,
+        }) async {
+          String? said;
+          try {
+            await action();
+          } on ApiException catch (e) {
+            if (e.status == 401) return; // back at the login screen
+            said = e.message;
+          } catch (_) {
+            said = failed;
+          }
+          if (!context.mounted || (said ?? done) == null) return;
+          showToast(
+            context,
+            (said ?? done)!,
+            error: said != null,
+            up: _aboveStatusCard,
+          );
+        }
+
         return TaskDetailPage(
           state: state,
           today: today,
@@ -99,8 +132,27 @@ class _TaskDetailRoute extends StatelessWidget {
               today: today,
             );
             if (v == null) return;
-            await cubit.requestExtension(v.$1, v.$2);
-            if (context.mounted) showToast(context, 'extension requested');
+            await attempt(
+              () => cubit.requestExtension(v.$1, v.$2),
+              "Couldn't send the request",
+              done: 'Extension requested',
+            );
+          },
+          onApproveExtension: () => attempt(
+            () => cubit.decideExtension(approve: true),
+            "Couldn't approve the extension",
+            done: 'Extension approved',
+          ),
+          onRejectExtension: () async {
+            final reason = await showRejectSheet(
+              context,
+              label: 'REJECT EXTENSION',
+            );
+            if (reason == null) return;
+            await attempt(
+              () => cubit.decideExtension(approve: false, reason: reason),
+              "Couldn't reject the extension",
+            );
           },
           onDiscussion: () =>
               showTaskDiscussion(context, cubit, today, onOpenImage: openImage),
@@ -112,12 +164,10 @@ class _TaskDetailRoute extends StatelessWidget {
               subtasks: state.detail!.subtasks.length,
             );
             if (!yes || !context.mounted) return;
-            try {
+            await attempt(() async {
               await cubit.archive();
               if (context.mounted) Navigator.pop(context);
-            } on ApiException catch (e) {
-              if (context.mounted) showToast(context, e.message);
-            }
+            }, "Couldn't archive the task");
           },
           edit: EditCallbacks(
             onName: cubit.editName,
@@ -127,21 +177,31 @@ class _TaskDetailRoute extends StatelessWidget {
             onAssignee: cubit.setAssignee,
             onProofRule: cubit.setProofRule,
             onCancel: cubit.cancelEdit,
-            onSave: () async {
-              try {
-                await cubit.save();
-                if (context.mounted) showToast(context, 'changes saved');
-              } on ApiException catch (e) {
-                await cubit.load(); // back to what the server has
-                if (context.mounted) showToast(context, e.message);
-              }
-            },
+            onSave: () => attempt(
+              cubit.save,
+              "Couldn't save the changes",
+              done: 'Changes saved',
+            ),
           ),
-          onTickSubtask: (sub) => cubit.tickSubtask(sub),
-          onAddSubtask: (name, who) => cubit.addSubtask(name, assignee: who),
-          onEditSubtask: (sub, name, who) =>
-              cubit.editSubtask(sub, name, assignee: who),
-          onDeleteSubtask: cubit.deleteSubtask,
+          onTickSubtask: (sub) => attempt(
+            () => cubit.tickSubtask(sub),
+            "Couldn't change the sub-task",
+          ),
+          onAddSubtask: (name, who) => attempt(
+            () => cubit.addSubtask(name, assignee: who),
+            "Couldn't add the sub-task",
+          ),
+          onEditSubtask: (sub, name, who) => attempt(
+            () => cubit.editSubtask(sub, name, assignee: who),
+            "Couldn't change the sub-task",
+          ),
+          onDeleteSubtask: (sub) async {
+            if (!await showSubtaskDeleteConfirm(context, sub.name)) return;
+            await attempt(
+              () => cubit.deleteSubtask(sub),
+              "Couldn't delete the sub-task",
+            );
+          },
           onOpenRecurring: (r) => openRecurringDetail(
             context,
             api: api,
@@ -157,12 +217,15 @@ class _TaskDetailRoute extends StatelessWidget {
             today: today,
             from: task.name.toUpperCase(),
           ).then((_) => cubit.load()),
-          onStartWorking: cubit.startWorking,
-          onMarkDone: cubit.markDone,
+          onStartWorking: () =>
+              attempt(cubit.startWorking, "Couldn't start the task"),
+          onMarkDone: () =>
+              attempt(cubit.markDone, "Couldn't mark the task done"),
           onSubmitProof: () async {
             if (!state.needsUpload) {
               final link = await showProofSheet(context);
-              if (link != null) await cubit.submitProof(link);
+              if (link == null) return;
+              await attempt(() => cubit.submitProof(link), _proofNotSent);
               return;
             }
             // An Image or File task: a photo or a document from the phone.
@@ -173,36 +236,43 @@ class _TaskDetailRoute extends StatelessWidget {
             );
             if (picked == null || !context.mounted) return;
             final refused = image ? null : proofFileError(picked.name);
-            if (refused != null) return showToast(context, refused);
-            try {
-              // Read only a file that can be sent; the cubit checks again.
-              if ((await picked.length() ?? 0) > fileMaxBytes) {
-                throw const ProofTooLarge();
-              }
-              await cubit.submitProofFile(
-                FileUpload(
-                  name: picked.name,
-                  bytes: await picked.readAsBytes(),
-                ),
+            if (refused != null) {
+              return showToast(
+                context,
+                refused,
+                error: true,
+                up: _aboveStatusCard,
               );
-            } on ProofTooLarge catch (e) {
-              if (context.mounted) showToast(context, e.message);
-            } on ApiException catch (e) {
-              if (context.mounted) showToast(context, e.message);
-            } catch (_) {
-              if (context.mounted) {
-                showToast(
-                  context,
-                  "Couldn't send the proof. Check your connection and try "
-                  'again',
+            }
+            String? tooLarge;
+            await attempt(() async {
+              try {
+                // Read only a file that can be sent; the cubit checks again.
+                if ((await picked.length() ?? 0) > fileMaxBytes) {
+                  throw const ProofTooLarge();
+                }
+                await cubit.submitProofFile(
+                  FileUpload(
+                    name: picked.name,
+                    bytes: await picked.readAsBytes(),
+                  ),
                 );
+              } on ProofTooLarge catch (e) {
+                tooLarge = e.message;
               }
+            }, _proofNotSent);
+            if (tooLarge != null && context.mounted) {
+              showToast(context, tooLarge!, error: true, up: _aboveStatusCard);
             }
           },
-          onApprove: cubit.approve,
+          onApprove: () => attempt(cubit.approve, "Couldn't approve the task"),
           onReject: () async {
             final reason = await showRejectSheet(context);
-            if (reason != null) await cubit.reject(reason);
+            if (reason == null) return;
+            await attempt(
+              () => cubit.reject(reason),
+              "Couldn't reject the task",
+            );
           },
         );
       },
@@ -221,6 +291,8 @@ class TaskDetailPage extends StatelessWidget {
     required this.onRetry,
     required this.onProofs,
     required this.onExtension,
+    required this.onApproveExtension,
+    required this.onRejectExtension,
     required this.onDiscussion,
     required this.onEdit,
     required this.onArchive,
@@ -246,6 +318,8 @@ class TaskDetailPage extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onProofs;
   final VoidCallback onExtension;
+  final VoidCallback onApproveExtension;
+  final VoidCallback onRejectExtension;
   final VoidCallback onDiscussion;
   final VoidCallback onEdit;
   final VoidCallback onArchive;
@@ -269,6 +343,23 @@ class TaskDetailPage extends StatelessWidget {
     final c = AppColors.of(context);
     final detail = state.detail;
     final editing = state.editing && detail != null;
+    Widget subtasks() => _Subtasks(
+      subtasks: detail!.subtasks,
+      readOnly: detail.readOnly,
+      canChange: state.canChangeSubtasks,
+      members: state.members,
+      defaultAssignee: state.members
+          .where((m) => m.user.id == state.task.assigneeId)
+          .firstOrNull,
+      nameOf: (id) => id == state.me?.id ? 'Me' : state.userOf(id)?.name,
+      userOf: state.userOf,
+      meId: state.me?.id,
+      onTick: onTickSubtask,
+      onAdd: onAddSubtask,
+      onEdit: onEditSubtask,
+      onDelete: onDeleteSubtask,
+      onOpen: onOpenSubtask,
+    );
     final body = state.failed
         ? Align(
             alignment: Alignment.topCenter,
@@ -280,15 +371,18 @@ class TaskDetailPage extends StatelessWidget {
         : detail == null
         ? const _Skeleton()
         : editing
-        ? TaskEditBody(state: state, today: today, edit: edit)
+        ? TaskEditBody(
+            state: state,
+            today: today,
+            edit: edit,
+            subtasks: state.isSubtask ? null : subtasks(),
+          )
         : _Body(
             state: state,
             today: today,
-            onTickSubtask: onTickSubtask,
-            onAddSubtask: onAddSubtask,
-            onEditSubtask: onEditSubtask,
-            onDeleteSubtask: onDeleteSubtask,
-            onOpenSubtask: onOpenSubtask,
+            onApproveExtension: onApproveExtension,
+            onRejectExtension: onRejectExtension,
+            subtasks: subtasks(),
             onOpenRecurring: onOpenRecurring,
           );
     return Scaffold(
@@ -446,21 +540,17 @@ class _Body extends StatelessWidget {
   const _Body({
     required this.state,
     required this.today,
-    required this.onTickSubtask,
-    required this.onAddSubtask,
-    required this.onEditSubtask,
-    required this.onDeleteSubtask,
-    required this.onOpenSubtask,
+    required this.onApproveExtension,
+    required this.onRejectExtension,
+    required this.subtasks,
     this.onOpenRecurring,
   });
 
   final TaskDetailState state;
   final DateTime today;
-  final ValueChanged<Task> onTickSubtask;
-  final void Function(String name, Member? assignee) onAddSubtask;
-  final void Function(Task sub, String name, Member? assignee) onEditSubtask;
-  final ValueChanged<Task> onDeleteSubtask;
-  final ValueChanged<Task> onOpenSubtask;
+  final VoidCallback onApproveExtension;
+  final VoidCallback onRejectExtension;
+  final Widget subtasks;
 
   /// Opens the schedule an occurrence came from (F8).
   final ValueChanged<RecurringTask>? onOpenRecurring;
@@ -476,12 +566,14 @@ class _Body extends StatelessWidget {
     final late = isOverdue(task, today);
     final proof = task.proofRule;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(15, 4, 15, 24),
+      padding: const EdgeInsets.fromLTRB(15, 16, 15, 24),
       children: [
         Text(
           task.name,
           style: TextStyle(
             fontSize: 28,
+            height: 36 / 28,
+            letterSpacing: -1,
             fontWeight: FontWeight.w500,
             color: c.textStrong,
           ),
@@ -494,24 +586,13 @@ class _Body extends StatelessWidget {
                 task.code!,
                 style: TextStyle(
                   fontSize: 14,
+                  letterSpacing: -1,
                   fontWeight: FontWeight.w500,
                   color: c.textStrong,
                 ),
               ),
             if (detail.tab.kind != TabKind.private)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  border: Border.all(color: c.borderDefault),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  detail.tab.kind == TabKind.division
-                      ? '@${detail.tab.name}'
-                      : detail.tab.name,
-                  style: TextStyle(fontSize: 11, color: c.textDefault),
-                ),
-              ),
+              Flexible(child: PlacePill(detail.tab)),
           ],
         ),
         const SizedBox(height: 16),
@@ -530,6 +611,7 @@ class _Body extends StatelessWidget {
                       ].join(' · '),
                 style: TextStyle(
                   fontSize: 12,
+                  fontWeight: FontWeight.w500,
                   color: late ? c.tintRedText : c.textMuted,
                 ),
                 textAlign: TextAlign.end,
@@ -599,38 +681,126 @@ class _Body extends StatelessWidget {
               ),
           ],
         ),
+        if (detail.readOnly) ...[
+          const SizedBox(height: 20),
+          _NoteCard(
+            child: Text(
+              'This project is cancelled. Its tasks can be read, not changed.',
+              style: TextStyle(fontSize: 15, color: c.textMuted),
+            ),
+          ),
+        ],
+        if (detail.extension case final x?
+            when x.rejected ? isOpen(task) : detail.canDecideExtension) ...[
+          const SizedBox(height: 20),
+          _ExtensionCard(
+            request: x,
+            today: today,
+            meId: me?.id,
+            onApprove: onApproveExtension,
+            onReject: onRejectExtension,
+          ),
+        ],
         if (task.description case final d? when d.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(d, style: TextStyle(fontSize: 15, color: c.textMuted)),
         ],
-        if (detail.readOnly) ...[
-          const SizedBox(height: 16),
-          Text(
-            'This project is cancelled. Its tasks can be read, not changed.',
-            style: TextStyle(fontSize: 13, color: c.textSubtle),
-          ),
-        ],
-        if (!state.isSubtask) ...[
-          const SizedBox(height: 16),
-          _Subtasks(
-            subtasks: detail.subtasks,
-            readOnly: detail.readOnly,
-            canChange: state.canChangeSubtasks,
-            members: state.members,
-            defaultAssignee: state.members
-                .where((m) => m.user.id == task.assigneeId)
-                .firstOrNull,
-            nameOf: (id) => id == me?.id ? 'Me' : state.userOf(id)?.name,
-            userOf: state.userOf,
-            meId: me?.id,
-            onTick: onTickSubtask,
-            onAdd: onAddSubtask,
-            onEdit: onEditSubtask,
-            onDelete: onDeleteSubtask,
-            onOpen: onOpenSubtask,
-          ),
-        ],
+        if (!state.isSubtask) ...[const SizedBox(height: 16), subtasks],
       ],
+    );
+  }
+}
+
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({super.key, required this.child, this.red = false});
+
+  final Widget child;
+  final bool red;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: red ? c.tintRedBg : c.surfaceBase,
+        border: Border.all(color: red ? c.tintRedBorder : c.borderDefault),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// `task ! extension-card` (v2-B49): what the assignee asks, with the
+/// reviewer's two answers; or why it was rejected.
+class _ExtensionCard extends StatelessWidget {
+  const _ExtensionCard({
+    required this.request,
+    required this.today,
+    required this.meId,
+    required this.onApprove,
+    required this.onReject,
+  });
+
+  final ExtensionRequest request;
+  final DateTime today;
+  final int? meId;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    String name(User? u) => u == null || u.id == meId ? 'Me' : u.name;
+    final due = request.newDue;
+    return _NoteCard(
+      key: const Key('extension-card'),
+      red: request.rejected,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Text(
+            request.rejected ? 'Extension rejected' : 'Extension requested',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: request.rejected ? c.tintRedText : c.textStrong,
+            ),
+          ),
+          if (!request.rejected)
+            Text(
+              '${name(request.by)} · new due ${shortDate(due, today)}, '
+              '${formatTime(TimeOfDay.fromDateTime(due))}',
+              style: TextStyle(fontSize: 13, color: c.textMuted),
+            ),
+          Text(
+            request.rejected
+                ? '${name(request.decidedBy)}: ${request.decisionReason ?? ''}'
+                : '“${request.reason}”',
+            style: TextStyle(fontSize: 15, color: c.textDefault),
+          ),
+          if (!request.rejected)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: PillButton(
+                      'Reject',
+                      danger: true,
+                      onPressed: onReject,
+                    ),
+                  ),
+                  Expanded(child: PillButton('Approve', onPressed: onApprove)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -765,7 +935,11 @@ class _SubtasksState extends State<_Subtasks> {
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
                 foregroundColor: c.tintBlueText,
-                textStyle: const TextStyle(fontSize: 13),
+                textStyle: const TextStyle(
+                  fontFamily: fontFamily,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               child: const Text('+ Add sub-task'),
             ),
@@ -784,10 +958,20 @@ class _SubtasksState extends State<_Subtasks> {
         height: 36,
         child: Row(
           children: [
-            TaskCheckbox(
-              status: s.status,
-              label: s.name,
-              onTap: tickable ? () => widget.onTick(s) : null,
+            // The box starts at the margin; its tap area is wider.
+            SizedBox(
+              width: 30,
+              child: OverflowBox(
+                maxWidth: 44,
+                child: Transform.translate(
+                  offset: const Offset(-6, 0),
+                  child: TaskCheckbox(
+                    status: s.status,
+                    label: s.name,
+                    onTap: tickable ? () => widget.onTick(s) : null,
+                  ),
+                ),
+              ),
             ),
             Expanded(
               child: Text(
@@ -901,51 +1085,30 @@ class _StatusCard extends StatelessWidget {
     final done = subtasks.where((s) => s.status == TaskStatus.done).length;
 
     Widget button(String label, VoidCallback? onTap, {IconData? icon}) =>
-        FilledButton.icon(
-          onPressed: onTap,
-          icon: icon == null ? null : Icon(icon, size: 18),
-          label: Text(label),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(44),
-            shape: const StadiumBorder(),
-            backgroundColor: tone.solid,
-            foregroundColor: c.textOnColor,
-            disabledBackgroundColor: tone.solid.withValues(alpha: 0.4),
-            disabledForegroundColor: c.textOnColor.withValues(alpha: 0.6),
-            textStyle: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        );
+        PillButton(label, onPressed: onTap, icon: icon, color: tone.solid);
 
     final Widget? bar = switch (action) {
       DetailAction.startWorking => button('Start Working', onStartWorking),
       DetailAction.markDone => button(
         'Mark done',
         waitsOnSubtasks ? null : onMarkDone,
-        icon: Icons.check,
       ),
       DetailAction.submitProof => button(
         uploading ? 'Sending proof…' : 'Submit proof',
         waitsOnSubtasks || uploading ? null : onSubmitProof,
-        icon: Icons.upload_file_outlined,
+        icon: waitsOnSubtasks || uploading ? null : Icons.upload_file_outlined,
       ),
       DetailAction.waitingForReview => button('Waiting for review', null),
       DetailAction.review => Row(
         spacing: 8,
         children: [
-          OutlinedButton(
-            onPressed: onReject,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              shape: const StadiumBorder(),
-              foregroundColor: tone.text,
-              side: BorderSide(color: tone.border),
-            ),
-            child: const Text('Reject'),
+          Expanded(
+            child: PillButton('Reject', danger: true, onPressed: onReject),
           ),
-          Expanded(child: button('Approve', onApprove, icon: Icons.check)),
+          Expanded(
+            flex: 2,
+            child: button('Approve', onApprove, icon: Icons.check),
+          ),
         ],
       ),
       DetailAction.done || DetailAction.none => null,
@@ -961,13 +1124,14 @@ class _StatusCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
           _Stepper(task: task),
           if (waitsOnSubtasks)
             Text(
               '$done of ${subtasks.length} sub-tasks done',
-              style: TextStyle(fontSize: 12, color: tone.text),
+              style: TextStyle(fontSize: 13, color: c.textMuted),
             ),
           ?bar,
         ],
@@ -1057,20 +1221,30 @@ class _Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget box(double w, double h) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SkeletonBox(width: w, height: h),
+    Widget box(double? w, double h, double under) => Padding(
+      padding: EdgeInsets.only(bottom: under),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SkeletonBox(width: w ?? double.infinity, height: h),
+      ),
     );
     return ListView(
       key: const Key('task-detail-skeleton'),
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(15, 4, 15, 0),
+      padding: const EdgeInsets.fromLTRB(15, 28, 15, 0),
       children: [
-        Align(alignment: Alignment.centerLeft, child: box(240, 28)),
-        Align(alignment: Alignment.centerLeft, child: box(120, 16)),
-        Align(alignment: Alignment.centerLeft, child: box(200, 32)),
-        box(double.infinity, 48),
-        for (var i = 0; i < 3; i++) box(double.infinity, 20),
+        box(220, 28, 12),
+        box(130, 14, 30),
+        box(null, 14, 12),
+        box(null, 14, 12),
+        box(240, 14, 30),
+        Row(
+          spacing: 8,
+          children: [
+            for (final w in [61.0, 120.0, 100.0])
+              SkeletonBox(width: w, height: 28),
+          ],
+        ),
       ],
     );
   }

@@ -203,7 +203,7 @@ void main() {
     Future<void> sendLink() async {
       await tap(find.text('Submit proof'));
       await tester.enterText(find.byType(TextField).last, link);
-      await tap(find.text('send for review'));
+      await tap(find.text('Send for review'));
       await waitFor(find.text('Waiting for review'));
     }
 
@@ -219,7 +219,7 @@ void main() {
       await openTask(made);
       await tap(find.text('Reject'));
       await tester.enterText(find.byType(TextField).last, 'Wrong page');
-      await tap(find.text('reject'));
+      await tap(find.widgetWithText(FilledButton, 'Reject'));
       await waitFor(find.text('Approve'), gone: true);
     });
 

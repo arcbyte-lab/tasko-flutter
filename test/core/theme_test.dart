@@ -67,8 +67,7 @@ void main() {
     );
   });
 
-  testWidgets('the app no longer wraps every screen in the v1 theme '
-      '(v2-B4)', (tester) async {
+  testWidgets('every screen has the v2 theme (v2-B4)', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(
       BlocProvider(create: (_) => AppearanceCubit(), child: const TaskoApp()),
@@ -78,25 +77,5 @@ void main() {
     expect(app.builder, isNull);
     final theme = Theme.of(tester.element(find.byType(Scaffold).first));
     expect(theme.scaffoldBackgroundColor, AppColors.dark.surfaceBase);
-  });
-
-  testWidgets('V1Screen keeps a v1 screen on the v1 theme, with the v2 '
-      'tokens of the mode picked', (tester) async {
-    late ThemeData inside;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        home: V1Screen(
-          Builder(
-            builder: (context) {
-              inside = Theme.of(context);
-              return const SizedBox();
-            },
-          ),
-        ),
-      ),
-    );
-    expect(inside.scaffoldBackgroundColor, V1Colors.background);
-    expect(inside.extension<AppColors>(), AppColors.light);
   });
 }

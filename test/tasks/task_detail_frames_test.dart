@@ -20,12 +20,15 @@ void main() {
     WidgetTester tester,
     ThemeData theme,
     String viewer,
-    String slug,
-  ) async {
+    String slug, {
+    bool down = false,
+  }) async {
     tester.view.physicalSize = const Size(393 * 3, 852 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    api = fixtureApi(today: today, viewer: viewer);
+    api = down
+        ? _Down(fixtureJson(), today: today, viewer: viewer)
+        : fixtureApi(today: today, viewer: viewer);
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
@@ -79,11 +82,11 @@ void main() {
         await open(tester, theme, 'budi', 'web-sub-link');
         await tester.tap(find.text('Submit proof'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('link'), findsWidgets);
+        expect(find.text('Link (required)'), findsOneWidget);
         bool sendable() =>
             tester
                 .widget<FilledButton>(
-                  find.widgetWithText(FilledButton, 'send for review'),
+                  find.widgetWithText(FilledButton, 'Send for review'),
                 )
                 .onPressed !=
             null;
@@ -96,7 +99,7 @@ void main() {
           'https://x.dev/a.png',
         );
         await tester.pump();
-        await tester.tap(find.text('send for review'));
+        await tester.tap(find.text('Send for review'));
         await tester.pumpAndSettle();
         expect(api.taskOf('web-sub-link').status, TaskStatus.review);
       });
@@ -136,7 +139,7 @@ void main() {
         expect(t.priority, Priority.high);
         expect(t.proofRule, ProofKind.image);
         expect(find.byKey(const Key('status-card')), findsOneWidget);
-        expect(find.text('changes saved'), findsOneWidget);
+        expect(find.text('Changes saved'), findsOneWidget);
         await tester.pump(const Duration(seconds: 3)); // the toast leaves
       });
 
@@ -248,7 +251,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).last, 'Add the date');
         await tester.pump();
-        await tester.tap(find.widgetWithText(FilledButton, 'reject'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Reject').last);
         await tester.pumpAndSettle();
         expect(api.taskOf('web-resubmitted').status, TaskStatus.inProgress);
         await tester.tap(find.byTooltip('Submitted proofs'));
@@ -265,8 +268,8 @@ void main() {
         expect(find.text('REQUEST EXTENSION'), findsOneWidget);
         bool sendable() =>
             tester
-                .widget<TextButton>(
-                  find.widgetWithText(TextButton, 'Send request'),
+                .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'Send request'),
                 )
                 .onPressed !=
             null;
@@ -274,7 +277,7 @@ void main() {
         await tester.tap(find.byKey(const Key('extension-new-due')));
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Due 14'));
-        await tester.tap(find.widgetWithText(TextButton, 'Done').last);
+        await tester.tap(find.widgetWithText(FilledButton, 'Done').last);
         await tester.pumpAndSettle();
         expect(sendable(), isFalse); // the reason is required
         await tester.enterText(
@@ -287,9 +290,94 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Send request'));
         await tester.pumpAndSettle();
-        expect(find.text('extension requested'), findsOneWidget);
+        expect(find.text('Extension requested'), findsOneWidget);
         await tester.pump(const Duration(seconds: 3));
         expect(find.byTooltip('Extension pending'), findsOneWidget);
+      });
+
+      testWidgets('a reviewer approves an extension: the due date moves', (
+        tester,
+      ) async {
+        await open(tester, theme, 'ana', 'web-extension');
+        expect(find.text('Extension requested'), findsOneWidget);
+        expect(find.textContaining('Budi · new due'), findsOneWidget);
+        expect(
+          find.text('“Waiting on the final prices from sales.”'),
+          findsOneWidget,
+        );
+        final asked = (await api.detail(
+          api.taskOf('web-extension'),
+        )).extension!.newDue;
+        await tester.tap(find.text('Approve'));
+        await tester.pumpAndSettle();
+        expect(api.taskOf('web-extension').dueDate, asked);
+        expect(find.byKey(const Key('extension-card')), findsNothing);
+        expect(find.text('Extension approved'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+      });
+
+      testWidgets('a rejected extension says why, and can be asked again', (
+        tester,
+      ) async {
+        await open(tester, theme, 'ana', 'web-extension');
+        await tester.tap(find.text('Reject'));
+        await tester.pumpAndSettle();
+        expect(find.text('REJECT EXTENSION'), findsOneWidget);
+        final send = find.widgetWithText(FilledButton, 'Reject').last;
+        expect(tester.widget<FilledButton>(send).onPressed, isNull);
+        await tester.enterText(find.byType(TextField), 'The date is fixed');
+        await tester.pump();
+        await tester.tap(send);
+        await tester.pumpAndSettle();
+        expect(find.text('Extension rejected'), findsOneWidget);
+        expect(find.text('Me: The date is fixed'), findsOneWidget);
+        expect(find.text('Approve'), findsNothing);
+      });
+
+      testWidgets('the one who asked can’t decide it', (tester) async {
+        await open(tester, theme, 'budi', 'web-extension');
+        expect(find.byKey(const Key('extension-card')), findsNothing);
+        expect(find.byTooltip('Extension pending'), findsOneWidget);
+      });
+
+      testWidgets('deleting a sub-task asks first (v2-B49)', (tester) async {
+        await open(tester, theme, 'mira', 'web-parent');
+        final sub = (await api.detail(api.taskOf('web-parent'))).subtasks.last;
+        final row = find.byKey(ValueKey('subtask-${sub.id}'));
+        Future<void> delete(String answer) async {
+          await tester.ensureVisible(row);
+          await tester.fling(row, const Offset(-200, 0), 800);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Delete sub-task'));
+          await tester.pumpAndSettle();
+          expect(find.text('Delete “${sub.name}”?'), findsOneWidget);
+          await tester.tap(find.text(answer));
+          await tester.pumpAndSettle();
+        }
+
+        await delete('Cancel');
+        expect(row, findsOneWidget);
+        await delete('Delete');
+        expect(row, findsNothing);
+      });
+
+      testWidgets('an action that fails says so, and nothing changes', (
+        tester,
+      ) async {
+        await open(tester, theme, 'ana', 'web-extension', down: true);
+        await tester.tap(find.text('Approve'));
+        await tester.pumpAndSettle();
+        expect(find.text("Couldn't approve the extension"), findsOneWidget);
+        expect(find.byKey(const Key('extension-card')), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+      });
+
+      testWidgets('a task a schedule made has no Edit (owner, 2026-12-30)', (
+        tester,
+      ) async {
+        await open(tester, theme, 'ana', 'occ-standup-5');
+        expect(find.byTooltip('Edit'), findsNothing);
+        expect(find.text('+ Add sub-task'), findsOneWidget);
       });
 
       testWidgets('an empty history', (tester) async {
@@ -326,4 +414,17 @@ void main() {
       });
     });
   }
+}
+
+/// The server can't be reached when an extension is decided.
+class _Down extends FixtureTasksApi {
+  _Down(super.json, {required super.today, super.viewer}) : super.fromJson();
+
+  @override
+  Future<Task> decideExtension(
+    Task task,
+    ExtensionRequest request, {
+    required bool approve,
+    String? reason,
+  }) async => throw Exception('offline');
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
+import '../../widgets/pill_button.dart';
 import '../create_task_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
@@ -214,16 +215,17 @@ class CreateTaskForm extends StatelessWidget {
       String tooltip,
       VoidCallback? onTap, {
       bool set = false,
-    }) => Padding(
-      // Frame `create-task ! icons-row`: 24-px icons, 16 apart.
-      padding: const EdgeInsets.only(right: 16),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
+    }) => IconButton(
+      // Frame `create-task ! icons-row`: 20-px icons, 40 from one to the next.
+      tooltip: tooltip,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+        fixedSize: const Size(40, 44),
+        minimumSize: Size.zero,
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 24, height: 40),
-        icon: Icon(i, size: 24, color: set ? c.actionPrimary : c.iconDefault),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
+      icon: Icon(i, size: 20, color: set ? c.actionPrimary : c.iconDefault),
     );
 
     return Padding(
@@ -231,7 +233,7 @@ class CreateTaskForm extends StatelessWidget {
         15,
         0,
         15,
-        8 + MediaQuery.viewInsetsOf(context).bottom,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SafeArea(
         child: Column(
@@ -268,6 +270,7 @@ class CreateTaskForm extends StatelessWidget {
               textInputAction: TextInputAction.next,
               style: TextStyle(
                 fontSize: 20,
+                letterSpacing: -1,
                 fontWeight: FontWeight.w600,
                 color: c.textStrong,
               ),
@@ -302,56 +305,57 @@ class CreateTaskForm extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                // Five icons with their 48-px tap targets (a lead's team task)
-                // shrink a little on a narrow phone rather than overflow.
+                // Five icons (a lead's team task) shrink a little on a narrow
+                // phone rather than overflow.
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Row(
-                      children: [
-                        if (!recurring)
+                    // The first icon starts at the margin.
+                    child: Transform.translate(
+                      offset: const Offset(-10, 0),
+                      child: Row(
+                        children: [
+                          if (!recurring)
+                            icon(
+                              Icons.calendar_today_outlined,
+                              'Due date',
+                              onDueDate,
+                              set: due != null,
+                            ),
+                          if (canRepeat)
+                            icon(
+                              Icons.repeat,
+                              'Repeat',
+                              onRepeat,
+                              set: state.repeat != null,
+                            ),
                           icon(
-                            Icons.calendar_today_outlined,
-                            'Due date',
-                            onDueDate,
-                            set: due != null,
+                            Icons.flag_outlined,
+                            'Priority',
+                            onPriority,
+                            set: true,
                           ),
-                        if (canRepeat)
-                          icon(
-                            Icons.repeat,
-                            'Repeat',
-                            onRepeat,
-                            set: state.repeat != null,
-                          ),
-                        icon(
-                          Icons.flag_outlined,
-                          'Priority',
-                          onPriority,
-                          set: true,
-                        ),
-                        if (isTeam) ...[
-                          icon(
-                            Icons.person_outline,
-                            'Assignee',
-                            state.members.isEmpty ? null : onAssignee,
-                            set: assignee != null,
-                          ),
-                          icon(Icons.attach_file, 'Proof', onProof),
+                          if (isTeam) ...[
+                            icon(
+                              Icons.person_outline,
+                              'Assignee',
+                              state.members.isEmpty ? null : onAssignee,
+                              set: assignee != null,
+                            ),
+                            icon(Icons.attach_file, 'Proof', onProof),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: state.canSubmit ? onDone : null,
-                  child: Text(
+                SizedBox(
+                  width: 72,
+                  height: 36,
+                  child: PillButton(
                     'Done',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: state.canSubmit ? c.tintBlueText : c.textDisabled,
-                    ),
+                    onPressed: state.canSubmit ? onDone : null,
                   ),
                 ),
               ],

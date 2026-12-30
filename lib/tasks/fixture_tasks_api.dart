@@ -111,7 +111,12 @@ class FixtureTasksApi implements TasksApi {
       ];
     }
     for (final x in listed('extensionRequests')) {
-      _extensions[x['task'] as int] = _day(x['dueInDays'])!;
+      _extensions[x['task'] as int] = ExtensionRequest(
+        id: x['id'] as int,
+        by: _user(x['requester'] as int),
+        newDue: _day(x['dueInDays'])!,
+        reason: x['reason'] as String,
+      );
     }
     for (final c in listed('comments')) {
       (_comments[c['task'] as int] ??= []).add(
@@ -199,7 +204,7 @@ class FixtureTasksApi implements TasksApi {
   /// Files sent in comments since the fixture was read, for Media.
   final _sentFiles = <int, List<MediaFile>>{};
   final _proofs = <int, List<Proof>>{};
-  final _extensions = <int, DateTime>{};
+  final _extensions = <int, ExtensionRequest>{};
   final _notifications = <AppNotification>[];
   var _nextId = 1000;
 
@@ -622,7 +627,9 @@ class FixtureTasksApi implements TasksApi {
       assignee: t.assigneeId == null ? null : _user(t.assigneeId!),
       proof: _proofs[t.id]?.firstOrNull,
       proofs: [...?_proofs[t.id]],
-      pendingExtension: _extensions[t.id],
+      extension: _extensions[t.id],
+      canDecideExtension:
+          _extensions[t.id]?.rejected == false && isReviewer(t, tab, _meId),
       reviewers: t.personal ? const [] : _reviewersOf(t),
       canReview: canDecideReview(t, tab, _meId, readOnly: isReadOnly(tab)),
       canArchive: t.creatorId == _meId,
@@ -760,10 +767,54 @@ class FixtureTasksApi implements TasksApi {
         'newDue must be later than the current due date',
       );
     }
-    if (_extensions.containsKey(t.id)) {
+    if (_extensions[t.id]?.rejected == false) {
       throw const ApiException(409, 'A request is already waiting');
     }
-    _extensions[t.id] = newDue;
+    _extensions[t.id] = ExtensionRequest(
+      id: (_extensions[t.id]?.id ?? 100) + 1,
+      by: _user(_meId),
+      newDue: newDue,
+      reason: reason.trim(),
+    );
+  }
+
+  /// The server's checks (v2-A69).
+  @override
+  Future<Task> decideExtension(
+    Task task,
+    ExtensionRequest request, {
+    required bool approve,
+    String? reason,
+  }) async {
+    final t = _tasks[task.id]!;
+    _assertTaskOpen(t);
+    if (!isReviewer(t, _tabOf(t), _meId)) {
+      throw const ApiException(403, 'Only a reviewer can decide this request');
+    }
+    if (!approve && (reason ?? '').trim().isEmpty) {
+      throw const ApiException(400, 'reason is required to reject a request');
+    }
+    final now = _extensions[t.id];
+    if (now == null || now.rejected || now.id != request.id) {
+      throw const ApiException(
+        409,
+        'This deadline request has already been decided.',
+      );
+    }
+    if (approve) {
+      _extensions.remove(t.id);
+      return _put(t.copyWith(dueDate: now.newDue));
+    }
+    _extensions[t.id] = ExtensionRequest(
+      id: now.id,
+      by: now.by,
+      newDue: now.newDue,
+      reason: now.reason,
+      rejected: true,
+      decidedBy: _user(_meId),
+      decisionReason: reason!.trim(),
+    );
+    return t;
   }
 
   /// Only its creator archives a task (0030); its sub-tasks go with it.
