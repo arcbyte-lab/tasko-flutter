@@ -61,12 +61,14 @@ class PillButtons extends StatelessWidget {
   const PillButtons({
     super.key,
     required this.onCancel,
+    this.cancel = 'Cancel',
     required this.label,
     required this.onPressed,
     this.danger = false,
   });
 
   final VoidCallback onCancel;
+  final String cancel;
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
@@ -75,9 +77,7 @@ class PillButtons extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     spacing: 12,
     children: [
-      Expanded(
-        child: PillButton('Cancel', onPressed: onCancel, secondary: true),
-      ),
+      Expanded(child: PillButton(cancel, onPressed: onCancel, secondary: true)),
       Expanded(
         child: PillButton(label, onPressed: onPressed, danger: danger),
       ),

@@ -9,8 +9,9 @@ import '../widgets/task_badges.dart';
 
 /// A v2 sheet: its label, the body, then its buttons, as the task detail
 /// frames draw them.
-class _SheetFrame extends StatelessWidget {
-  const _SheetFrame({
+class SheetFrame extends StatelessWidget {
+  const SheetFrame({
+    super.key,
     required this.label,
     required this.child,
     required this.actions,
@@ -58,13 +59,14 @@ class _SheetFrame extends StatelessWidget {
 String _when(DateTime d, DateTime today) =>
     '${shortDate(d, today)}, ${formatTime(TimeOfDay.fromDateTime(d))}';
 
-/// A question before something goes: true on [action].
-Future<bool> _confirm(
+/// A question before something goes: true on [action], false on [cancel].
+Future<bool> confirmSheet(
   BuildContext context, {
   required String label,
   required String question,
   required String message,
   required String action,
+  String cancel = 'Cancel',
   bool danger = true,
 }) async =>
     await showPicker<bool>(
@@ -72,10 +74,11 @@ Future<bool> _confirm(
       Builder(
         builder: (context) {
           final c = AppColors.of(context);
-          return _SheetFrame(
+          return SheetFrame(
             label: label,
             actions: PillButtons(
               onCancel: () => Navigator.pop(context, false),
+              cancel: cancel,
               label: action,
               danger: danger,
               onPressed: () => Navigator.pop(context, true),
@@ -110,7 +113,7 @@ Future<bool> showArchiveConfirm(
   BuildContext context, {
   required String name,
   required int subtasks,
-}) => _confirm(
+}) => confirmSheet(
   context,
   label: 'ARCHIVE TASK',
   question: 'Archive “$name”?',
@@ -126,7 +129,7 @@ Future<bool> showArchiveConfirm(
 
 /// `task ! sub-tasks ! delete-confirm` (v2-B49).
 Future<bool> showSubtaskDeleteConfirm(BuildContext context, String name) =>
-    _confirm(
+    confirmSheet(
       context,
       label: 'DELETE SUB-TASK',
       question: 'Delete “$name”?',
@@ -140,7 +143,7 @@ Future<bool> showRecurringDeleteConfirm(
   BuildContext context, {
   required String name,
   required String message,
-}) => _confirm(
+}) => confirmSheet(
   context,
   label: 'DELETE RECURRING TASK',
   question: 'Delete “$name”?',
@@ -207,7 +210,7 @@ class _FieldSheetState extends State<_FieldSheet> {
   String _text = '';
 
   @override
-  Widget build(BuildContext context) => _SheetFrame(
+  Widget build(BuildContext context) => SheetFrame(
     label: widget.label,
     actions: PillButton(
       widget.action,
@@ -336,7 +339,7 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
       ),
     );
 
-    return _SheetFrame(
+    return SheetFrame(
       label: 'REQUEST EXTENSION',
       actions: PillButtons(
         onCancel: () => Navigator.pop(context),
@@ -427,7 +430,7 @@ Future<void> showSubmissions(
   Builder(
     builder: (context) {
       final c = AppColors.of(context);
-      return _SheetFrame(
+      return SheetFrame(
         label: 'SUBMISSIONS · ${proofs.length}',
         actions: PillButton(
           'Close',

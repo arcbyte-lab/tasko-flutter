@@ -104,7 +104,7 @@ void main() {
     expect(find.byType(CreateProjectForm), findsOneWidget);
     await tester.enterText(find.byKey(const Key('project-name')), 'Launch');
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, 'Done'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
     expect(find.byType(CreateProjectForm), findsNothing);
     expect(cubit.state.activeTab?.name, 'Launch');

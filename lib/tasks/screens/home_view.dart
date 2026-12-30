@@ -37,7 +37,12 @@ class HomeView extends StatelessWidget {
     required this.onRetry,
     this.onHoldProject,
     this.keyboardOpen = false,
+    this.guest,
   });
+
+  /// Set behind a read-only link (v2-B52): the place's name and who shared it,
+  /// with no chips, no My Workbench and nothing to create.
+  final ({String? sharedBy, VoidCallback onBack})? guest;
 
   final HomeState state;
   final ValueChanged<TaskTab> onSelectTab;
@@ -60,8 +65,8 @@ class HomeView extends StatelessWidget {
   final VoidCallback onOpenWorkbench;
   final VoidCallback onRetry;
 
-  /// A long-press on a project chip, with where the chip is (B40).
-  final void Function(TaskTab project, Rect chip)? onHoldProject;
+  /// A long-press on a chip with a menu, with where the chip is (B40).
+  final void Function(TaskTab tab, Rect chip)? onHoldProject;
 
   /// The keyboard leaves no room for the calendar and the workbench card, so
   /// they go and the search's results show (v2-B37).
@@ -83,13 +88,23 @@ class HomeView extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                HomeTitle(
-                  title: 'Home',
-                  state: state,
-                  unread: state.unread > 0,
-                  onNotifications: onNotifications,
-                  createActions: createActions,
-                ),
+                if (guest case final g?)
+                  HomeTitle(
+                    title: state.activeTab?.name ?? '',
+                    state: state,
+                    leading: BackPill(g.onBack, label: 'HOME'),
+                    line: g.sharedBy == null
+                        ? null
+                        : _NameLine('Shared by ${g.sharedBy}', 'Read only'),
+                  )
+                else
+                  HomeTitle(
+                    title: 'Home',
+                    state: state,
+                    unread: state.unread > 0,
+                    onNotifications: onNotifications,
+                    createActions: createActions,
+                  ),
                 SearchPill(text: state.query, onChanged: onSearch),
                 if (state.failed)
                   RetryBanner(
@@ -99,12 +114,13 @@ class HomeView extends StatelessWidget {
                 else if (state.loading)
                   const Expanded(child: _Skeleton())
                 else ...[
-                  TabChips(
-                    tabs: tabs,
-                    active: active,
-                    onSelect: onSelectTab,
-                    onLongPress: onHoldProject,
-                  ),
+                  if (guest == null)
+                    TabChips(
+                      tabs: tabs,
+                      active: active,
+                      onSelect: onSelectTab,
+                      onLongPress: onHoldProject,
+                    ),
                   if (!keyboardOpen)
                     HomeCalendar(
                       month: state.month,
@@ -144,14 +160,16 @@ class HomeView extends StatelessWidget {
                         onToggleCompleted: onToggleCompleted,
                         onOpen: onOpen,
                         // Room for the floating card.
-                        bottomInset: keyboardOpen ? 16 : 120,
+                        bottomInset: keyboardOpen || guest != null ? 16 : 120,
+                        canAdd: guest == null,
                       ),
                     ),
                   ),
                 ],
               ],
             ),
-            if (!keyboardOpen &&
+            if (guest == null &&
+                !keyboardOpen &&
                 !state.loading &&
                 !state.failed &&
                 state.hasWork)
@@ -182,8 +200,12 @@ class HomeTitle extends StatelessWidget {
     this.unread = false,
     this.leading,
     this.onNotifications,
-    required this.createActions,
+    this.createActions,
+    this.line,
   });
+
+  /// Under the title; the viewer's name and role unless a guest is looking.
+  final Widget? line;
 
   final String title;
   final HomeState state;
@@ -194,7 +216,9 @@ class HomeTitle extends StatelessWidget {
 
   /// Null hides the bell.
   final VoidCallback? onNotifications;
-  final List<CreateAction> createActions;
+
+  /// Null hides the create button.
+  final List<CreateAction>? createActions;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +242,8 @@ class HomeTitle extends StatelessWidget {
                   BellButton(unread: unread, onTap: bell),
                   const SizedBox(width: 4),
                 ],
-                CreateRing(actions: createActions),
+                if (createActions case final actions?)
+                  CreateRing(actions: actions),
               ],
             ),
           ),
@@ -233,7 +258,10 @@ class HomeTitle extends StatelessWidget {
               color: c.textStrong,
             ),
           ),
-          if (user != null) ViewerLine(user: user, tabs: state.tabs),
+          if (line case final line?)
+            line
+          else if (user != null)
+            ViewerLine(user: user, tabs: state.tabs),
         ],
       ),
     );
@@ -249,14 +277,24 @@ class ViewerLine extends StatelessWidget {
   final List<TaskTab> tabs;
 
   @override
+  Widget build(BuildContext context) => _NameLine(user.name, roleLabel(tabs));
+}
+
+/// A name and a small pill beside it.
+class _NameLine extends StatelessWidget {
+  const _NameLine(this.name, this.pill);
+
+  final String name;
+  final String? pill;
+
+  @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final role = roleLabel(tabs);
     return Row(
       children: [
         Flexible(
           child: Text(
-            user.name,
+            name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -267,7 +305,7 @@ class ViewerLine extends StatelessWidget {
             ),
           ),
         ),
-        if (role != null) ...[
+        if (pill case final pill?) ...[
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -275,7 +313,7 @@ class ViewerLine extends StatelessWidget {
               shape: StadiumBorder(side: BorderSide(color: c.borderDefault)),
             ),
             child: Text(
-              role,
+              pill,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
@@ -344,7 +382,7 @@ class SearchPill extends StatelessWidget {
 /// The filter strip's chips: the selected one is blue. A chip with a menu has
 /// a ring and opens it when held (rules.md, "Chip menu"); one without is a
 /// plain pill. A project's menu is for everyone in it (B40); a division's
-/// holds only Share, which comes with v2-B51.
+/// holds only Share, so only its leads have one (v2-B51).
 class TabChips extends StatelessWidget {
   const TabChips({
     super.key,
@@ -358,8 +396,8 @@ class TabChips extends StatelessWidget {
   final TaskTab active;
   final ValueChanged<TaskTab> onSelect;
 
-  /// A long-press on a project chip, with the chip's rect on screen.
-  final void Function(TaskTab project, Rect chip)? onLongPress;
+  /// A long-press on a chip with a menu, with the chip's rect on screen.
+  final void Function(TaskTab tab, Rect chip)? onLongPress;
 
   static String label(TaskTab t) => switch (t.kind) {
     TabKind.allTasks => 'All Tasks',
@@ -382,9 +420,11 @@ class TabChips extends StatelessWidget {
               label(t),
               selected: t == active,
               onTap: () => onSelect(t),
-              onHold: onLongPress == null || t.kind != TabKind.project
-                  ? null
-                  : (rect) => onLongPress!(t, rect),
+              onHold:
+                  onLongPress != null &&
+                      (t.kind == TabKind.project || canShare(t))
+                  ? (rect) => onLongPress!(t, rect)
+                  : null,
             ),
         ],
       ),
@@ -465,7 +505,11 @@ class TaskList extends StatelessWidget {
     required this.onToggleCompleted,
     required this.onOpen,
     this.bottomInset = 16,
+    this.canAdd = true,
   });
+
+  /// The empty list says how to add a task.
+  final bool canAdd;
 
   final HomeState page;
   final VoidCallback onClearDay;
@@ -510,7 +554,7 @@ class TaskList extends StatelessWidget {
             ),
           ),
         if (listed.isEmpty && completed.isEmpty)
-          const _EmptyState()
+          _EmptyState(canAdd: canAdd)
         else
           for (final s in page.sections) ...[
             if (s.label != null) _GroupHeader(s.label!, alert: s.alert),
@@ -740,7 +784,9 @@ class _CompletedRow extends StatelessWidget {
 
 /// `home ! empty`: an inbox, "No tasks here", "Tap + to add one".
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({required this.canAdd});
+
+  final bool canAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -759,11 +805,13 @@ class _EmptyState extends StatelessWidget {
               color: c.textMuted,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Tap + to add one',
-            style: TextStyle(fontSize: 13, color: c.textMuted),
-          ),
+          if (canAdd) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Tap + to add one',
+              style: TextStyle(fontSize: 13, color: c.textMuted),
+            ),
+          ],
         ],
       ),
     );
@@ -828,7 +876,7 @@ class WorkbenchView extends StatelessWidget {
   final VoidCallback onNotifications;
 
   /// As on Home (B40).
-  final void Function(TaskTab project, Rect chip)? onHoldProject;
+  final void Function(TaskTab tab, Rect chip)? onHoldProject;
 
   final HomeState state;
   final VoidCallback onBack;

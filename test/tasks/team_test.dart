@@ -51,7 +51,7 @@ void main() {
   test('the owner adds someone from another division, as Member', () async {
     final (api, c, _) = await team('ana');
     final indra = (await c.search('indra')).single;
-    await c.add(indra);
+    await c.add(Member(indra, 'member'));
     expect(who(c, 'Indra').role, 'member');
     expect(who(c, 'Indra').division, 'design');
     expect(api.addMember(c.tab, indra.id), throwsA(isA<ApiException>()));
@@ -66,13 +66,11 @@ void main() {
         'owner',
         'person-in-charge',
         'member',
-        'viewer',
       ]);
       final (_, pic, citra) = await team('citra');
       expect(teamRolesFor(myRole(pic, citra), who(pic, 'Budi')), [
         'person-in-charge',
         'member',
-        'viewer',
       ]);
       expect(teamRolesFor(myRole(pic, citra), who(pic, 'Ana')), isEmpty);
       final (_, member, budi) = await team('budi');

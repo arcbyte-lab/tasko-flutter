@@ -300,7 +300,7 @@ class TaskDetailPage extends StatelessWidget {
     required this.onAddSubtask,
     required this.onEditSubtask,
     required this.onDeleteSubtask,
-    required this.onOpenSubtask,
+    this.onOpenSubtask,
     this.onOpenRecurring,
     required this.onStartWorking,
     required this.onMarkDone,
@@ -327,7 +327,9 @@ class TaskDetailPage extends StatelessWidget {
   final void Function(String name, Member? assignee) onAddSubtask;
   final void Function(Task sub, String name, Member? assignee) onEditSubtask;
   final ValueChanged<Task> onDeleteSubtask;
-  final ValueChanged<Task> onOpenSubtask;
+
+  /// Null for a guest, whose sub-tasks don't open.
+  final ValueChanged<Task>? onOpenSubtask;
 
   /// Opens the schedule an occurrence came from (F8).
   final ValueChanged<RecurringTask>? onOpenRecurring;
@@ -485,7 +487,7 @@ class _TopBar extends StatelessWidget {
                   : 'Extension pending',
               onTap: d.pendingExtension == null ? onExtension : null,
             ),
-          if (d != null && team)
+          if (d != null && team && d.sharedBy == null)
             RoundButton(
               icon: Icons.chat_bubble_outline,
               tooltip: 'Discussion',
@@ -685,7 +687,11 @@ class _Body extends StatelessWidget {
           const SizedBox(height: 20),
           _NoteCard(
             child: Text(
-              'This project is cancelled. Its tasks can be read, not changed.',
+              detail.sharedBy == null
+                  ? 'This project is cancelled. '
+                        'Its tasks can be read, not changed.'
+                  : 'Shared by ${detail.sharedBy}. '
+                        'You can look, but not change anything.',
               style: TextStyle(fontSize: 15, color: c.textMuted),
             ),
           ),
@@ -841,7 +847,7 @@ class _Subtasks extends StatefulWidget {
   final void Function(String name, Member? assignee) onAdd;
   final void Function(Task sub, String name, Member? assignee) onEdit;
   final ValueChanged<Task> onDelete;
-  final ValueChanged<Task> onOpen;
+  final ValueChanged<Task>? onOpen;
 
   @override
   State<_Subtasks> createState() => _SubtasksState();
@@ -953,7 +959,7 @@ class _SubtasksState extends State<_Subtasks> {
     final user = widget.userOf(s.assigneeId);
     return InkWell(
       key: ValueKey('subtask-${s.id}'),
-      onTap: () => widget.onOpen(s),
+      onTap: widget.onOpen == null ? null : () => widget.onOpen!(s),
       child: SizedBox(
         height: 36,
         child: Row(

@@ -13,7 +13,7 @@ import 'upload_rules.dart';
 ///
 // ponytail: answers what the foundation reads; each feature fills in the
 // routes it needs as it moves its tests here, then the old FakeTasksApi goes.
-class FixtureTasksApi implements TasksApi {
+class FixtureTasksApi with FakeLinks implements TasksApi {
   /// [json] is the parsed fixture; [today] anchors "days from today".
   FixtureTasksApi.fromJson(
     Map<String, dynamic> json, {

@@ -24,7 +24,7 @@ class RolePill extends StatelessWidget {
     final c = AppColors.of(context);
     return Material(
       color: c.surfaceRaised,
-      shape: const StadiumBorder(),
+      shape: StadiumBorder(side: BorderSide(color: c.borderDefault)),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
@@ -57,7 +57,7 @@ class RolePill extends StatelessWidget {
 const removeFromTeam = 'remove';
 
 /// `members ! role-menu`: [roles] under the pill at [anchor], the current
-/// one lit; Owner carries its hint (0023); Remove in red when [canRemove].
+/// one lit and ticked; Owner carries its hint (0023); Remove in red when [canRemove].
 /// Resolves to the role picked, [removeFromTeam], or null.
 Future<String?> showRoleMenu(
   BuildContext context, {
@@ -88,13 +88,21 @@ Future<String?> showRoleMenu(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: danger ? c.actionDanger : c.textStrong,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: danger ? c.tintRedText : c.textStrong,
+                  ),
+                ),
+              ),
+              if (value == current)
+                Icon(Icons.check, size: 16, color: c.tintBlueText),
+            ],
           ),
           if (hint != null) ...[
             const SizedBox(height: 2),
@@ -192,4 +200,28 @@ class TeamRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The role of someone just picked, as PIC or Member: a new project's owner
+/// is its creator, and a project is handed over from its team (0023).
+class PickedRolePill extends StatelessWidget {
+  const PickedRolePill(this.role, {super.key, required this.onRole});
+
+  final String role;
+  final ValueChanged<String> onRole;
+
+  @override
+  Widget build(BuildContext context) => RolePill(
+    role,
+    onTap: () async {
+      final box = context.findRenderObject()! as RenderBox;
+      final picked = await showRoleMenu(
+        context,
+        anchor: box.localToGlobal(Offset.zero) & box.size,
+        roles: const ['person-in-charge', 'member'],
+        current: role,
+      );
+      if (picked != null) onRole(picked);
+    },
+  );
 }

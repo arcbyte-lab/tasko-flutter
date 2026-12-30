@@ -9,11 +9,14 @@ import 'theme/app_colors.dart';
 const aboveNavBar = 43.0;
 const aboveButtons = 99.0;
 
+/// Over Home's MY WORKBENCH card.
+const aboveWorkbench = 146.0;
+
 /// A snackbar-looking message drawn above every route. A SnackBar from inside
 /// a modal sheet lands on the Scaffold beneath the sheet, out of sight.
 ///
-/// [error]: red, for something that didn't work. [up]: [aboveNavBar] or
-/// [aboveButtons], where the page has them.
+/// [error]: red, for something that didn't work. [up]: [aboveNavBar],
+/// [aboveButtons] or [aboveWorkbench], where the page has them.
 void showToast(
   BuildContext context,
   String text, {

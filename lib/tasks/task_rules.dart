@@ -299,13 +299,12 @@ bool canManageMembers(TaskTab tab) =>
 List<String> teamRolesFor(String? myRole, Member m) {
   if (m.role == 'owner') return const [];
   if (myRole != 'owner' && myRole != 'person-in-charge') return const [];
-  return [
-    if (myRole == 'owner') 'owner',
-    'person-in-charge',
-    'member',
-    'viewer',
-  ];
+  return [if (myRole == 'owner') 'owner', 'person-in-charge', 'member'];
 }
+
+/// The viewer may share [tab] with a read-only link: a project's owner and
+/// person in charge, or a division's leads (rules.md, "Read-only links").
+bool canShare(TaskTab tab) => canManageMembers(tab) || canCreateProject(tab);
 
 /// The viewer, with [myRole], may remove [m]: an owner or PIC, never the
 /// owner's row, never themselves (they leave instead).

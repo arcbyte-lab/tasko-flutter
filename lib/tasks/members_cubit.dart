@@ -17,8 +17,8 @@ class MembersCubit extends Cubit<List<Member>?>
 
   Future<List<User>> search(String q) => _api.searchUsers(q);
 
-  Future<void> add(User user) async {
-    await _api.addMember(tab, user.id);
+  Future<void> add(Member m) async {
+    await _api.addMember(tab, m.user.id, role: m.role);
     await load();
   }
 

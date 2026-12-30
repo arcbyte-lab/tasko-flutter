@@ -12,6 +12,7 @@ import '../widgets/project_menu.dart';
 import 'create_task_sheet.dart';
 import 'home_view.dart';
 import 'project_sheets.dart';
+import 'share_sheet.dart';
 import 'task_detail_page.dart';
 
 /// The notifications over any tab. True when a project's row was tapped and
@@ -93,11 +94,12 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
   ];
 }
 
-/// A held project chip's menu (B40), narrowed by role (owner, 2026-12-03):
-/// Open info and Open team for every member, Edit for the owner and person
-/// in charge, Duplicate for the division's leads and Cancel for the owner
-/// (0029). No Gantt in v2 (0031). Each opens its v2 sheet (B19, B20).
-Future<void> openProjectMenu(
+/// A held chip's menu (B40), narrowed by role (owner, 2026-12-03): Open info
+/// and Open team for every member of a project, Share (v2-B51) and Edit for
+/// its owner and person in charge, Duplicate for the division's leads and
+/// Cancel for the owner (0029). A division's has only Share, for its leads.
+/// No Gantt in v2 (0031). Each opens its v2 sheet (B19, B20).
+Future<void> openChipMenu(
   BuildContext context,
   HomeState state,
   TaskTab project,
@@ -112,7 +114,14 @@ Future<void> openProjectMenu(
     try {
       return await api.projectInfo(project);
     } catch (_) {
-      if (context.mounted) showToast(context, "Couldn't load the project");
+      if (context.mounted) {
+        showToast(
+          context,
+          "Couldn't load the project",
+          error: true,
+          up: aboveWorkbench,
+        );
+      }
       return null;
     }
   }
@@ -122,28 +131,37 @@ Future<void> openProjectMenu(
     chip: chip,
     label: project.name,
     actions: [
-      (
-        icon: Icons.info_outline,
-        label: 'Open info',
-        danger: false,
-        onTap: () async {
-          final i = await info();
-          if (i == null || !context.mounted) return;
-          await showProjectInfoSheet(
-            context,
-            info: i,
-            today: state.today,
-            meId: meId,
-            onTeam: () => _openTeam(context, project, meId),
-          );
-        },
-      ),
-      (
-        icon: Icons.group_outlined,
-        label: 'Open team',
-        danger: false,
-        onTap: () => _openTeam(context, project, meId),
-      ),
+      if (project.kind == TabKind.project) ...[
+        (
+          icon: Icons.info_outline,
+          label: 'Open info',
+          danger: false,
+          onTap: () async {
+            final i = await info();
+            if (i == null || !context.mounted) return;
+            await showProjectInfoSheet(
+              context,
+              info: i,
+              today: state.today,
+              meId: meId,
+              onTeam: () => _openTeam(context, project, meId),
+            );
+          },
+        ),
+        (
+          icon: Icons.group_outlined,
+          label: 'Open team',
+          danger: false,
+          onTap: () => _openTeam(context, project, meId),
+        ),
+      ],
+      if (canShare(project))
+        (
+          icon: Icons.share_outlined,
+          label: 'Share',
+          danger: false,
+          onTap: () => showShareSheet(context, api: api, tab: project),
+        ),
       if (canDuplicateProject(project, state.tabs))
         (
           icon: Icons.copy_outlined,
@@ -194,7 +212,12 @@ Future<void> openProjectMenu(
               await cubit.cancelProject(project);
             } catch (_) {
               if (context.mounted) {
-                showToast(context, "Couldn't cancel the project");
+                showToast(
+                  context,
+                  "Couldn't cancel the project",
+                  error: true,
+                  up: aboveWorkbench,
+                );
               }
             }
           },
@@ -235,7 +258,7 @@ class HomePanel extends StatelessWidget {
               onSearch: (q) => q.isEmpty ? cubit.stopSearch() : cubit.search(q),
               createActions: createActions(context, state),
               onHoldProject: (project, chip) =>
-                  openProjectMenu(context, state, project, chip),
+                  openChipMenu(context, state, project, chip),
               onNotifications: () => openNotifications(context),
               onOpen: (task) => _openTask(context, state, task),
             )
@@ -256,7 +279,7 @@ class HomePanel extends StatelessWidget {
               onOpenWorkbench: cubit.openWorkspace,
               createActions: createActions(context, state),
               onHoldProject: (project, chip) =>
-                  openProjectMenu(context, state, project, chip),
+                  openChipMenu(context, state, project, chip),
               onNotifications: () => openNotifications(context),
               onOpen: (task) => _openTask(context, state, task),
             ),
