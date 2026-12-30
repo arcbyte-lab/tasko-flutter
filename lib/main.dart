@@ -7,6 +7,7 @@ import 'package:http/http.dart' show ClientException;
 import 'account/change_password_page.dart';
 import 'auth/sign_in_screen.dart';
 import 'auth/session_cubit.dart';
+import 'core/links.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/appearance_cubit.dart';
 import 'core/toast.dart';
@@ -57,7 +58,12 @@ class TaskoApp extends StatefulWidget {
   State<TaskoApp> createState() => _TaskoAppState();
 }
 
-class _TaskoAppState extends State<TaskoApp> {
+class _TaskoAppState extends State<TaskoApp> with WidgetsBindingObserver {
+  /// The read-only link the app was opened with; it waits for a sign-in.
+  final _link = ValueNotifier<String?>(
+    linkCode(Uri.parse(PlatformDispatcher.instance.defaultRouteName)),
+  );
+
   late final SessionCubit _session =
       widget.session ??
       (SessionCubit(
@@ -69,9 +75,28 @@ class _TaskoAppState extends State<TaskoApp> {
       )..start());
 
   @override
+  void initState() {
+    super.initState();
+    // Before MaterialApp's own, which would look for a page of that name.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.session == null) _session.close();
     super.dispose();
+  }
+
+  /// A link tapped while the app is open.
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation route) async {
+    final code = linkCode(route.uri);
+    if (code == null) return false;
+    // Through null, so the same link opens again.
+    _link.value = null;
+    _link.value = code;
+    return true;
   }
 
   Future<void> _logOut() async {
@@ -85,13 +110,13 @@ class _TaskoAppState extends State<TaskoApp> {
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: _session,
-      child: BlocConsumer<SessionCubit, SessionState>(
+      child: BlocListener<SessionCubit, SessionState>(
         // Leaving the shell closes whatever is open over it, sheets too.
         listenWhen: (a, b) =>
             a.status == SessionStatus.loggedIn &&
             b.status != SessionStatus.loggedIn,
         listener: (_, _) => _navigator.currentState?.popUntil((r) => r.isFirst),
-        builder: (context, session) => MaterialApp(
+        child: MaterialApp(
           title: 'Tasko',
           debugShowCheckedModeBanner: false,
           // System follows the phone, live: MaterialApp picks darkTheme or
@@ -100,27 +125,38 @@ class _TaskoAppState extends State<TaskoApp> {
           darkTheme: darkTheme,
           themeMode: context.watch<AppearanceCubit>().state,
           navigatorKey: _navigator,
-          home: switch (session.status) {
-            SessionStatus.reading => const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            ),
-            SessionStatus.loggedOut => SignInScreen(onLogin: _session.loggedIn),
-            SessionStatus.mustChangePassword => ChangePasswordPage(
-              forced: true,
-              onChange: _session.changePassword,
-              onLogOut: _logOut,
-            ),
-            SessionStatus.loggedIn => RepositoryProvider<TasksApi>.value(
-              key: ValueKey(_session.token),
-              value: session.api!,
-              child: BlocProvider(
-                create: (_) => HomeCubit(session.api!)..load(),
-                child: AppShell(onLogOut: _logOut),
+          // One page, whatever address the app was opened with ([_link]).
+          onGenerateInitialRoutes: (_) => [
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/'),
+              builder: (_) => BlocBuilder<SessionCubit, SessionState>(
+                builder: (_, session) => _screen(session),
               ),
             ),
-          },
+          ],
+          onGenerateRoute: (_) => null,
         ),
       ),
     );
   }
+
+  Widget _screen(SessionState session) => switch (session.status) {
+    SessionStatus.reading => const Scaffold(
+      body: Center(child: CircularProgressIndicator()),
+    ),
+    SessionStatus.loggedOut => SignInScreen(onLogin: _session.loggedIn),
+    SessionStatus.mustChangePassword => ChangePasswordPage(
+      forced: true,
+      onChange: _session.changePassword,
+      onLogOut: _logOut,
+    ),
+    SessionStatus.loggedIn => RepositoryProvider<TasksApi>.value(
+      key: ValueKey(_session.token),
+      value: session.api!,
+      child: BlocProvider(
+        create: (_) => HomeCubit(session.api!)..load(),
+        child: AppShell(onLogOut: _logOut, link: _link),
+      ),
+    ),
+  };
 }

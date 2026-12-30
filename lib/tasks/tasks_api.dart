@@ -205,6 +205,22 @@ abstract interface class TasksApi {
   /// tasks there lose their assignee.
   Future<void> removeMember(TaskTab project, int userId);
 
+  /// The address of [tab]'s read-only link (v2-A71), or null while it is off.
+  /// A project's owner and PIC, or a division's leads.
+  Future<String?> shareLink(TaskTab tab);
+
+  /// Turns it on and answers its address; one that is on stays as it is.
+  Future<String> turnOnLink(TaskTab tab);
+
+  /// Ends the address for good: the next link gets a new one.
+  Future<void> turnOffLink(TaskTab tab);
+
+  /// What the link with [code] shows anyone signed in. 404 once it is off.
+  Future<SharedPlace> openLink(String code);
+
+  /// One of its tasks, without its discussion and proofs.
+  Future<SharedTask> sharedTask(String code, int id);
+
   /// [division]'s recurring tasks (v2-A24, 0024): active by next run, then
   /// paused, then ended. Every member reads them; `canManage` is whether the
   /// viewer, a lead, may change them (0012).
@@ -258,6 +274,63 @@ abstract interface class TasksApi {
   Future<List<MediaFile>> mediaFiles(int taskId);
 }
 
+/// Read-only links for the in-memory fakes, on what they already answer. A
+/// link's code is its tab's name and a number.
+mixin FakeLinks implements TasksApi {
+  final links = <String, TaskTab>{};
+  var _made = 0;
+
+  String? _url(TaskTab tab) => links.entries
+      .where((e) => e.value == tab)
+      .map((e) => 'https://tasko.dev/s/${e.key}')
+      .firstOrNull;
+
+  @override
+  Future<String?> shareLink(TaskTab tab) async => _url(tab);
+
+  @override
+  Future<String> turnOnLink(TaskTab tab) async {
+    if (_url(tab) == null) links['${tab.name}-${++_made}'] = tab;
+    return _url(tab)!;
+  }
+
+  @override
+  Future<void> turnOffLink(TaskTab tab) async =>
+      links.removeWhere((_, t) => t == tab);
+
+  @override
+  Future<SharedPlace> openLink(String code) async {
+    final tab = links[code] ?? (throw const ApiException(404, _off));
+    return (
+      tab: tab,
+      sharedBy: await me(),
+      tasks: await tasksFor(tab),
+      people: [for (final m in await membersOf(tab)) m.user],
+    );
+  }
+
+  @override
+  Future<SharedTask> sharedTask(String code, int id) async {
+    final place = await openLink(code);
+    final task = place.tasks.firstWhere((t) => t.id == id);
+    final d = await detail(task);
+    return (
+      task: task,
+      detail: TaskDetail(
+        tab: place.tab,
+        subtasks: d.subtasks,
+        assignee: d.assignee,
+        reviewers: d.reviewers,
+        readOnly: true,
+        sharedBy: place.sharedBy.name,
+      ),
+      people: place.people,
+    );
+  }
+
+  static const _off = 'This link is off';
+}
+
 /// In-memory [TasksApi] seeded with the mockups' sample data, dated relative
 /// to [today] so "today" and "overdue" always look right.
 ///
@@ -265,7 +338,7 @@ abstract interface class TasksApi {
 /// member of tasko-app (so she can ask for extensions there), and a
 /// supervisor of tech (so she can create projects and set up repeats). Membership rules match
 /// Tasko-API's, refused with the same [ApiException] statuses.
-class FakeTasksApi implements TasksApi {
+class FakeTasksApi with FakeLinks implements TasksApi {
   FakeTasksApi({required DateTime today})
     : _today = DateTime(today.year, today.month, today.day) {
     _seed();

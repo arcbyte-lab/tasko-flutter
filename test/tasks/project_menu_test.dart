@@ -30,6 +30,7 @@ void main() {
   const items = [
     'Open info',
     'Open team',
+    'Share',
     'Duplicate project',
     'Edit project',
     'Cancel project',

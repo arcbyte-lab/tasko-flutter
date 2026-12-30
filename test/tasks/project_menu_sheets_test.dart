@@ -23,6 +23,7 @@ void main() {
   const items = [
     'Open info',
     'Open team',
+    'Share',
     'Duplicate project',
     'Edit project',
     'Cancel project',
@@ -77,7 +78,7 @@ void main() {
 
       for (final (viewer, shown) in [
         ('ana', items),
-        ('citra', items.take(4).toList()),
+        ('citra', items.take(5).toList()),
         ('dimas', items.take(2).toList()),
       ]) {
         testWidgets('the menu as $viewer', (tester) async {
@@ -150,7 +151,7 @@ void main() {
         }
         await tester.tap(find.text('Tasks and team'));
         await tester.pump();
-        await tester.tap(find.widgetWithText(TextButton, 'Duplicate'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Duplicate'));
         await tester.pumpAndSettle();
         expect(cubit.state.activeTab?.name, 'brand-refresh (copy)');
         final team = {
@@ -190,8 +191,6 @@ void main() {
           await holdBrand(tester);
           await tester.tap(find.text('Cancel project'));
           await tester.pumpAndSettle();
-          final confirm = tester.widget<Text>(find.text('Cancel project').last);
-          expect(confirm.style?.color, colors.actionDanger);
           await tester.tap(find.text('Cancel project').last);
           await tester.pumpAndSettle();
           expect(

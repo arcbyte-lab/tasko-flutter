@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/late_answers.dart';
+import 'http_tasks_api.dart' show ApiException;
 import 'models.dart';
 import 'task_rules.dart';
 import 'tasks_api.dart';
@@ -493,4 +494,46 @@ class HomeCubit extends Cubit<HomeState> with LateAnswers<HomeState> {
 
   void toggleCompleted() =>
       emit(state.copyWith(showCompleted: !state.showCompleted));
+}
+
+/// Home for a guest (v2-B52): the one place behind a read-only link, with the
+/// same calendar, search and list. Nothing here changes a task.
+class SharedCubit extends HomeCubit {
+  SharedCubit(super.api, this.code, {super.now});
+
+  final String code;
+
+  /// Who shared it; null until loaded.
+  String? sharedBy;
+
+  /// The link was turned off, or never was one.
+  bool off = false;
+
+  @override
+  Future<void> _load() async {
+    final SharedPlace place;
+    final User user;
+    try {
+      user = await _api.me();
+      place = await _api.openLink(code);
+    } on ApiException catch (e) {
+      if (e.status != 404) rethrow;
+      off = true;
+      emit(state.copyWith(failed: true));
+      return;
+    }
+    off = false;
+    sharedBy = place.sharedBy.name;
+    emit(
+      state.copyWith(
+        user: user,
+        tabs: [place.tab],
+        activeTab: place.tab,
+        tasksByTab: {place.tab: place.tasks},
+        membersByTab: {
+          place.tab: [for (final u in place.people) Member(u, 'member')],
+        },
+      ),
+    );
+  }
 }

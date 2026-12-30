@@ -58,9 +58,9 @@ void main() {
       Future<TaskTab> brand() async =>
           (await api.myTabs()).firstWhere((t) => t.name == 'brand-refresh');
 
-      Finder action(String label) => find.widgetWithText(TextButton, label);
+      Finder action(String label) => find.widgetWithText(FilledButton, label);
       bool on(WidgetTester tester, String label) =>
-          tester.widget<TextButton>(action(label)).onPressed != null;
+          tester.widget<FilledButton>(action(label)).onPressed != null;
 
       group('create', () {
         Future<void> openCreate(WidgetTester tester, [String viewer = 'ana']) =>
@@ -116,7 +116,7 @@ void main() {
             await tester.tap(find.text('Member'));
             await tester.pumpAndSettle();
             expect(find.text('PIC'), findsOneWidget);
-            expect(find.text('Viewer'), findsOneWidget);
+            expect(find.text('Viewer'), findsNothing);
             expect(
               find.text('Hands over ownership. You become Member.'),
               findsNothing,
@@ -254,7 +254,8 @@ void main() {
             findsOneWidget,
           );
           final remove = tester.widget<Text>(find.text('Remove'));
-          expect(remove.style!.color, colors.actionDanger);
+          expect(remove.style!.color, colors.tintRedText);
+          expect(find.text('Viewer'), findsOneWidget); // Dimas, still one
         });
 
         testWidgets('picking Owner hands it over: Ana becomes Member', (
@@ -281,9 +282,16 @@ void main() {
           await openTeam(tester, 'budi');
           expect(find.text('Add member'), findsNothing);
           expect(find.byIcon(Icons.expand_more), findsNothing);
-          final leave = tester.widget<Text>(find.text('Leave project'));
-          expect(leave.style!.color, colors.actionDanger);
           await tester.tap(find.text('Leave project'));
+          await tester.pumpAndSettle();
+          // It asks first (rules.md).
+          expect(find.text('Leave “brand-refresh”?'), findsOneWidget);
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+          expect(find.byType(TeamSheet), findsOneWidget);
+          await tester.tap(find.text('Leave project'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Leave project').last);
           await tester.pumpAndSettle();
           expect(result, TeamResult.left);
           expect(
@@ -292,7 +300,28 @@ void main() {
           );
         });
 
-        testWidgets('add member: search, emails, the pick joins as Member', (
+        testWidgets('removing someone asks first', (tester) async {
+          await openTeam(tester, 'ana');
+          Future<void> remove(String answer) async {
+            await tester.tap(find.text('Member'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Remove'));
+            await tester.pumpAndSettle();
+            expect(
+              find.text('Remove Budi from “brand-refresh”?'),
+              findsOneWidget,
+            );
+            await tester.tap(find.widgetWithText(FilledButton, answer));
+            await tester.pumpAndSettle();
+          }
+
+          await remove('Cancel');
+          expect(find.text('BRAND-REFRESH TEAM · 4'), findsOneWidget);
+          await remove('Remove');
+          expect(find.text('BRAND-REFRESH TEAM · 3'), findsOneWidget);
+        });
+
+        testWidgets('add member: search, emails, the pick joins as PIC', (
           tester,
         ) async {
           await openTeam(tester, 'ana');
@@ -302,11 +331,18 @@ void main() {
           expect(find.text('ADD MEMBER'), findsOneWidget);
           expect(find.text('gita@arcbyte.dev'), findsOneWidget);
           await tester.tap(find.text('Gita'));
-          await tester.pump();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Member').last);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('PIC').last);
+          await tester.pumpAndSettle();
           await tester.tap(find.text('Done').last);
           await tester.pumpAndSettle();
           expect(find.text('BRAND-REFRESH TEAM · 5'), findsOneWidget);
-          expect(find.text('Gita'), findsOneWidget);
+          final gita = (await api.membersOf(
+            await brand(),
+          )).firstWhere((m) => m.user.name == 'Gita');
+          expect(gita.role, 'person-in-charge');
         });
       });
     });

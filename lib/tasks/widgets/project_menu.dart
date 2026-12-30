@@ -29,7 +29,7 @@ Future<void> showProjectMenu(
     transitionDuration: const Duration(milliseconds: 150),
     pageBuilder: (context, _, _) {
       final c = AppColors.of(context);
-      const width = 170.0;
+      const width = 226.0;
       final screen = MediaQuery.sizeOf(context);
       final left = math.min(chip.left, screen.width - 15 - width);
       return Stack(
@@ -38,15 +38,15 @@ Future<void> showProjectMenu(
           Positioned.fromRect(
             rect: chip,
             child: IgnorePointer(
-              child: Container(
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(
-                  color: c.surfaceRaisedPressed,
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(fontSize: 12, color: c.textStrong),
+              // A Material, for the app's font: nothing else is above it here.
+              child: Material(
+                color: c.surfaceRaisedPressed,
+                shape: const StadiumBorder(),
+                child: Center(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 12, color: c.textStrong),
+                  ),
                 ),
               ),
             ),

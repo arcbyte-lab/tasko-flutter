@@ -1,9 +1,20 @@
+import java.net.URI
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The host of --dart-define=API_URL: read-only links live on the same server.
+val linkHost = (project.findProperty("dart-defines") as String? ?: "")
+    .split(",")
+    .map { String(Base64.getDecoder().decode(it)) }
+    .firstOrNull { it.startsWith("API_URL=") }
+    ?.let { URI(it.removePrefix("API_URL=")).host }
+    ?: "localhost"
 
 android {
     namespace = "com.arcbyte.tasko"
@@ -28,6 +39,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["linkHost"] = linkHost
     }
 
     buildTypes {

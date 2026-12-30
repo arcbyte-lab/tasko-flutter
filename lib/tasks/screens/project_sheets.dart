@@ -5,8 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/user_avatar.dart';
 import '../create_project_cubit.dart';
+import '../http_tasks_api.dart' show refusalOf;
 import '../members_cubit.dart';
 import '../models.dart';
 import '../project_cubits.dart';
@@ -15,20 +17,7 @@ import '../tasks_api.dart';
 import '../widgets/pickers.dart';
 import '../widgets/task_badges.dart';
 import '../widgets/team_widgets.dart';
-
-/// A sheet over Home, as the create sheets open (v2 frames).
-Future<T?> _sheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: sheetFill(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: builder,
-    );
+import 'task_sheets.dart';
 
 /// The label over a sheet: "EDIT PROJECT", "TASKO WEB TEAM · 7".
 class _Label extends StatelessWidget {
@@ -79,7 +68,7 @@ class _TitleNote extends StatelessWidget {
           textInputAction: TextInputAction.next,
           style: TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: c.textStrong,
           ),
           decoration: InputDecoration.collapsed(
@@ -150,16 +139,10 @@ class _Toolbar extends StatelessWidget {
             icon(Icons.calendar_today_outlined, 'Due date', onDueDate, dueSet),
             icon(Icons.person_outline, peopleTooltip, onPeople, peopleSet),
             const Spacer(),
-            TextButton(
-              onPressed: onAction,
-              child: Text(
-                action,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: onAction == null ? c.textDisabled : c.tintBlueText,
-                ),
-              ),
+            SizedBox(
+              width: action.length > 4 ? 104 : 72,
+              height: 36,
+              child: PillButton(action, onPressed: onAction),
             ),
           ],
         ),
@@ -180,16 +163,18 @@ Future<TaskTab?> showCreateProjectSheet(
   required TaskTab division,
   required User me,
   required DateTime today,
-}) => _sheet<TaskTab>(
+}) => showPicker<TaskTab>(
   context,
-  (sheet) => BlocProvider(
-    create: (_) => CreateProjectCubit(
-      api,
-      divisionId: division.id,
-      me: me,
-      onCreated: (tab) => Navigator.pop(sheet, tab),
+  Builder(
+    builder: (sheet) => BlocProvider(
+      create: (_) => CreateProjectCubit(
+        api,
+        divisionId: division.id,
+        me: me,
+        onCreated: (tab) => Navigator.pop(sheet, tab),
+      ),
+      child: CreateProjectForm(api: api, today: today, division: division.name),
     ),
-    child: CreateProjectForm(api: api, today: today, division: division.name),
   ),
 );
 
@@ -233,8 +218,12 @@ class _CreateProjectFormState extends State<CreateProjectForm> {
     ].where((x) => x.isNotEmpty).join(' · ');
     return BlocListener<CreateProjectCubit, CreateProjectState>(
       listenWhen: (a, b) => !a.failed && b.failed,
-      listener: (context, _) =>
-          showToast(context, "Couldn't create the project"),
+      listener: (context, _) => showToast(
+        context,
+        "Couldn't create the project",
+        error: true,
+        up: aboveButtons,
+      ),
       child: _SheetBody(
         children: [
           _TitleNote(
@@ -293,7 +282,7 @@ class _SheetBody extends StatelessWidget {
       15,
       0,
       15,
-      8 + MediaQuery.viewInsetsOf(context).bottom,
+      16 + MediaQuery.viewInsetsOf(context).bottom,
     ),
     child: SafeArea(
       child: Column(
@@ -308,9 +297,9 @@ class _SheetBody extends StatelessWidget {
 /// MEMBERS (frame `… ! user-clicked ! members-sheet`): the creator first,
 /// Owner and locked (0023); then the picked, lit, each with a role pill;
 /// then whoever the search finds. A tap picks or unpicks; picking starts as
-/// Member. The role menu offers PIC, Member and Viewer: the creator owns a
-/// new project and hands it over later from the team (v2-B16). Resolves to
-/// the picks.
+/// Member. The role menu offers PIC and Member: the creator owns a new
+/// project and hands it over later from the team (v2-B16). Resolves to the
+/// picks.
 class ProjectMembersPicker extends StatefulWidget {
   const ProjectMembersPicker({
     super.key,
@@ -377,20 +366,7 @@ class _ProjectMembersPickerState extends State<ProjectMembersPicker> {
               );
             },
             style: const TextStyle(fontSize: 15),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Search users',
-              hintStyle: TextStyle(color: c.textSubtle),
-              prefixIcon: Icon(Icons.search, color: c.textMuted),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: c.borderDefault),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: c.borderDefault),
-              ),
-            ),
+            decoration: searchDecoration(context, 'Search users'),
           ),
           const SizedBox(height: 8),
           Flexible(
@@ -401,51 +377,32 @@ class _ProjectMembersPickerState extends State<ProjectMembersPicker> {
                   user: widget.me,
                   subtitle: widget.myDivision,
                   isMe: true,
+                  selected: true,
                   trailing: [
                     const RolePill('owner'),
                     Icon(Icons.lock_outline, size: 20, color: c.textMuted),
                   ],
                 ),
                 for (final m in _picked)
-                  Builder(
-                    builder: (row) => TeamRow(
-                      user: m.user,
-                      subtitle: m.division ?? m.user.email ?? '',
-                      isMe: false,
-                      selected: true,
-                      onTap: () => _toggle(m.user),
-                      trailing: [
-                        Builder(
-                          builder: (pill) => RolePill(
-                            m.role,
-                            onTap: () async {
-                              final box = pill.findRenderObject()! as RenderBox;
-                              final role = await showRoleMenu(
-                                pill,
-                                anchor:
-                                    box.localToGlobal(Offset.zero) & box.size,
-                                roles: const [
-                                  'person-in-charge',
-                                  'member',
-                                  'viewer',
-                                ],
-                                current: m.role,
-                              );
-                              if (role == null) return;
-                              setState(() {
-                                final i = _picked.indexOf(m);
-                                _picked[i] = Member(
-                                  m.user,
-                                  role,
-                                  division: m.division,
-                                );
-                              });
-                            },
+                  TeamRow(
+                    user: m.user,
+                    subtitle: m.division ?? m.user.email ?? '',
+                    isMe: false,
+                    selected: true,
+                    onTap: () => _toggle(m.user),
+                    trailing: [
+                      PickedRolePill(
+                        m.role,
+                        onRole: (role) => setState(
+                          () => _picked[_picked.indexOf(m)] = Member(
+                            m.user,
+                            role,
+                            division: m.division,
                           ),
                         ),
-                        Icon(Icons.check, color: c.actionPrimary),
-                      ],
-                    ),
+                      ),
+                      Icon(Icons.check, color: c.tintBlueText),
+                    ],
                   ),
                 for (final u in _found)
                   if (u.id != widget.me.id && !ids.contains(u.id))
@@ -475,16 +432,18 @@ Future<ProjectInfo?> showEditProjectSheet(
   required ProjectInfo info,
   required DateTime today,
   required VoidCallback onTeam,
-}) => _sheet<ProjectInfo>(
+}) => showPicker<ProjectInfo>(
   context,
-  (sheet) => BlocProvider(
-    create: (_) => EditProjectCubit(
-      api,
-      project,
-      info,
-      onSaved: (saved) => Navigator.pop(sheet, saved),
+  Builder(
+    builder: (sheet) => BlocProvider(
+      create: (_) => EditProjectCubit(
+        api,
+        project,
+        info,
+        onSaved: (saved) => Navigator.pop(sheet, saved),
+      ),
+      child: EditProjectForm(info: info, today: today, onTeam: onTeam),
     ),
-    child: EditProjectForm(info: info, today: today, onTeam: onTeam),
   ),
 );
 
@@ -524,7 +483,12 @@ class _EditProjectFormState extends State<EditProjectForm> {
     final people = widget.info.memberCount;
     return BlocListener<EditProjectCubit, ProjectFormState>(
       listenWhen: (a, b) => !a.failed && b.failed,
-      listener: (context, _) => showToast(context, "Couldn't save the project"),
+      listener: (context, _) => showToast(
+        context,
+        "Couldn't save the project",
+        error: true,
+        up: aboveButtons,
+      ),
       child: _SheetBody(
         children: [
           const _Label('EDIT PROJECT'),
@@ -577,9 +541,9 @@ Future<TeamResult?> showTeamSheet(
   required TasksApi api,
   required TaskTab project,
   required int meId,
-}) => _sheet<TeamResult>(
+}) => showPicker<TeamResult>(
   context,
-  (_) => BlocProvider(
+  BlocProvider(
     create: (_) => MembersCubit(api, project)..load(),
     child: TeamSheet(meId: meId),
   ),
@@ -598,18 +562,61 @@ class TeamSheet extends StatelessWidget {
     final myRole = members?.where((m) => m.user.id == meId).firstOrNull?.role;
     final manages = myRole == 'owner' || myRole == 'person-in-charge';
 
-    /// Runs a change; the server's refusal toasts, the list stays as it was.
-    Future<void> change(Future<void> Function() call) async {
+    /// Runs a change. When it fails, says why in the server's words, or
+    /// [failed]; the list stays as it was.
+    Future<bool> change(
+      Future<void> Function() call, [
+      String failed = "Couldn't change the team",
+    ]) async {
       try {
         await call();
-      } catch (_) {
-        if (context.mounted) showToast(context, "Couldn't change the team");
+        return true;
+      } catch (e) {
+        if (context.mounted) {
+          showToast(
+            context,
+            refusalOf(e) ?? failed,
+            error: true,
+            up: aboveButtons,
+          );
+        }
+        return false;
       }
+    }
+
+    const gone = 'tasks that are not started or in progress become unassigned.';
+
+    Future<void> remove(Member m) async {
+      final yes = await confirmSheet(
+        context,
+        label: 'REMOVE MEMBER',
+        question: 'Remove ${m.user.name} from “${cubit.tab.name}”?',
+        message: 'Their $gone',
+        action: 'Remove',
+      );
+      if (yes) await change(() => cubit.remove(m));
+    }
+
+    Future<void> leave() async {
+      final yes = await confirmSheet(
+        context,
+        label: 'LEAVE PROJECT',
+        question: 'Leave “${cubit.tab.name}”?',
+        message: 'You lose your role in it. Your $gone',
+        action: 'Leave project',
+      );
+      if (!yes) return;
+      final me = members!.firstWhere((m) => m.user.id == meId);
+      final left = await change(
+        () => cubit.leave(me),
+        "Couldn't leave the project",
+      );
+      if (left && context.mounted) Navigator.pop(context, TeamResult.left);
     }
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 0, 15, 8),
+        padding: const EdgeInsets.fromLTRB(15, 0, 15, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -625,14 +632,16 @@ class TeamSheet extends StatelessWidget {
                 if (manages)
                   TextButton(
                     onPressed: () async {
-                      final user = await showPicker<User>(
+                      final picked = await showPicker<Member>(
                         context,
                         UserSearchPicker(
                           search: cubit.search,
                           exclude: {...?members?.map((m) => m.user.id)},
                         ),
                       );
-                      if (user != null) await change(() => cubit.add(user));
+                      if (picked != null) {
+                        await change(() => cubit.add(picked));
+                      }
                     },
                     child: Text(
                       'Add member',
@@ -659,53 +668,30 @@ class TeamSheet extends StatelessWidget {
                               member: m,
                               meId: meId,
                               myRole: myRole,
-                              onRole: (role) => change(
-                                () => role == removeFromTeam
-                                    ? cubit.remove(m)
-                                    : cubit.setRole(m, role),
-                              ),
+                              onRole: (role) => role == removeFromTeam
+                                  ? remove(m)
+                                  : change(() => cubit.setRole(m, role)),
                             ),
                           ),
                       ],
                     ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 12,
               children: [
                 if (canLeaveTeam(myRole))
-                  TextButton(
-                    onPressed: () async {
-                      final me = members!.firstWhere((m) => m.user.id == meId);
-                      try {
-                        await cubit.leave(me);
-                        if (context.mounted) {
-                          Navigator.pop(context, TeamResult.left);
-                        }
-                      } catch (_) {
-                        if (context.mounted) {
-                          showToast(context, "Couldn't leave the project");
-                        }
-                      }
-                    },
-                    child: Text(
+                  Expanded(
+                    child: PillButton(
                       'Leave project',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: c.actionDanger,
-                      ),
+                      danger: true,
+                      onPressed: leave,
                     ),
                   ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, TeamResult.done),
-                  child: Text(
+                Expanded(
+                  child: PillButton(
                     'Done',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: c.tintBlueText,
-                    ),
+                    onPressed: () => Navigator.pop(context, TeamResult.done),
                   ),
                 ),
               ],
@@ -818,9 +804,9 @@ Future<void> showProjectInfoSheet(
   required DateTime today,
   required int meId,
   required VoidCallback onTeam,
-}) => _sheet<void>(
+}) => showPicker<void>(
   context,
-  (_) => ProjectInfoSheet(info: info, today: today, meId: meId, onTeam: onTeam),
+  ProjectInfoSheet(info: info, today: today, meId: meId, onTeam: onTeam),
 );
 
 class ProjectInfoSheet extends StatelessWidget {
@@ -886,7 +872,7 @@ class ProjectInfoSheet extends StatelessWidget {
     );
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 0, 15, 8),
+        padding: const EdgeInsets.fromLTRB(15, 0, 15, 24),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -902,7 +888,7 @@ class ProjectInfoSheet extends StatelessWidget {
                       info.name,
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: c.textStrong,
                       ),
                     ),
@@ -993,21 +979,8 @@ class ProjectInfoSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    'Done',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: c.tintBlueText,
-                    ),
-                  ),
-                ),
-              ),
+              const SizedBox(height: 16),
+              PillButton('Done', onPressed: () => Navigator.pop(context)),
             ],
           ),
         ),
@@ -1025,15 +998,17 @@ Future<TaskTab?> showDuplicateProjectSheet(
   required TasksApi api,
   required TaskTab project,
   required DateTime today,
-}) => _sheet<TaskTab>(
+}) => showPicker<TaskTab>(
   context,
-  (sheet) => BlocProvider(
-    create: (_) => DuplicateProjectCubit(
-      api,
-      project,
-      onCreated: (copy) => Navigator.pop(sheet, copy),
+  Builder(
+    builder: (sheet) => BlocProvider(
+      create: (_) => DuplicateProjectCubit(
+        api,
+        project,
+        onCreated: (copy) => Navigator.pop(sheet, copy),
+      ),
+      child: DuplicateProjectForm(today: today),
     ),
-    child: DuplicateProjectForm(today: today),
   ),
 );
 
@@ -1072,8 +1047,12 @@ class _DuplicateProjectFormState extends State<DuplicateProjectForm> {
     final s = context.watch<DuplicateProjectCubit>().state;
     return BlocListener<DuplicateProjectCubit, ProjectFormState>(
       listenWhen: (a, b) => !a.failed && b.failed,
-      listener: (context, _) =>
-          showToast(context, "Couldn't duplicate the project"),
+      listener: (context, _) => showToast(
+        context,
+        "Couldn't duplicate the project",
+        error: true,
+        up: aboveButtons,
+      ),
       child: _SheetBody(
         children: [
           const _Label('DUPLICATE PROJECT'),
@@ -1144,70 +1123,21 @@ class _DuplicateProjectFormState extends State<DuplicateProjectForm> {
   }
 }
 
-/// Cancel project (v2-B20, frame `home ! project-on-hold !
-/// cancel-project-sheet`, 0029): what happens, then Keep project or Cancel
-/// project. Resolves to true when confirmed.
+/// Cancel project (v2-B20, frame `project ! cancel`, 0029): what happens,
+/// then Keep project or Cancel project. Resolves to true when confirmed.
 Future<bool> showCancelProjectSheet(
   BuildContext context, {
   required ProjectInfo info,
-}) async =>
-    await _sheet<bool>(context, (_) => CancelProjectSheet(info: info)) ?? false;
-
-class CancelProjectSheet extends StatelessWidget {
-  const CancelProjectSheet({super.key, required this.info});
-
-  final ProjectInfo info;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final open = info.total - info.done;
-    Widget action(String label, Color color, bool value) => TextButton(
-      onPressed: () => Navigator.pop(context, value),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-          color: color,
-        ),
-      ),
-    );
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 0, 15, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _Label('CANCEL PROJECT'),
-            const SizedBox(height: 16),
-            Text(
-              'Cancel “${info.name}”?',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-                color: c.textStrong,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'It moves to Cancelled with $open task${open == 1 ? '' : 's'} '
-              'still open. The team keeps read access.',
-              style: TextStyle(fontSize: 15, color: c.textMuted),
-            ),
-            const SizedBox(height: 16),
-            // Wraps rather than overflow with large text.
-            Wrap(
-              alignment: WrapAlignment.end,
-              children: [
-                action('Keep project', c.textMuted, false),
-                action('Cancel project', c.actionDanger, true),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+}) {
+  final open = info.total - info.done;
+  return confirmSheet(
+    context,
+    label: 'CANCEL PROJECT',
+    question: 'Cancel “${info.name}”?',
+    message:
+        'It moves to Cancelled with $open task${open == 1 ? '' : 's'} '
+        'still open. The team keeps read access.',
+    cancel: 'Keep project',
+    action: 'Cancel project',
+  );
 }

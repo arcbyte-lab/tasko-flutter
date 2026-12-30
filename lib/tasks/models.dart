@@ -536,7 +536,12 @@ class TaskDetail {
     this.recurring,
     this.canViewLog = false,
     this.readOnly = false,
+    this.sharedBy,
   });
+
+  /// Who shared the link this was opened with (v2-B52): the viewer is a guest,
+  /// who sees no discussion and no proofs. Null for the team.
+  final String? sharedBy;
 
   /// The task's project is cancelled (0029): nobody may change it, so task
   /// detail shows no actions. Sent by the server once A23 lands.
@@ -699,3 +704,15 @@ class MediaFile {
   final DateTime? uploadedAt;
   final User uploader;
 }
+
+/// What a read-only link opens (v2-A71): a project's or division's own tasks,
+/// who shared it, and the people on those tasks.
+typedef SharedPlace = ({
+  TaskTab tab,
+  User sharedBy,
+  List<Task> tasks,
+  List<User> people,
+});
+
+/// One task behind a read-only link; [people] name its sub-tasks' assignees.
+typedef SharedTask = ({Task task, TaskDetail detail, List<User> people});

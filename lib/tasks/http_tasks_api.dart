@@ -503,6 +503,50 @@ class HttpTasksApi implements TasksApi {
       _send('DELETE', '/projects/${project.id}/members/$userId');
 
   @override
+  Future<String?> shareLink(TaskTab tab) async =>
+      (await _get('${_tabPath(tab)}/link'))['link']?['url'] as String?;
+
+  @override
+  Future<String> turnOnLink(TaskTab tab) async =>
+      (await _send('POST', '${_tabPath(tab)}/link'))['link']['url'] as String;
+
+  @override
+  Future<void> turnOffLink(TaskTab tab) =>
+      _send('DELETE', '${_tabPath(tab)}/link');
+
+  String _linkPath(String code) => '/links/${Uri.encodeComponent(code)}';
+
+  @override
+  Future<SharedPlace> openLink(String code) async {
+    final json = await _get(_linkPath(code));
+    return (
+      tab: _tab(json['tab']),
+      sharedBy: _user(json['sharedBy']),
+      tasks: [for (final t in json['tasks']) _task(t)],
+      people: [for (final u in json['people']) _user(u)],
+    );
+  }
+
+  @override
+  Future<SharedTask> sharedTask(String code, int id) async {
+    final json = await _get('${_linkPath(code)}/tasks/$id');
+    final task = _task(json['task']);
+    final people = [for (final u in json['people']) _user(u)];
+    return (
+      task: task,
+      detail: TaskDetail(
+        tab: _tab(json['tab']),
+        subtasks: [for (final t in json['subtasks']) _task(t)],
+        assignee: people.where((u) => u.id == task.assigneeId).firstOrNull,
+        reviewers: [for (final u in json['reviewers']) _user(u)],
+        readOnly: true,
+        sharedBy: json['sharedBy']['name'] as String,
+      ),
+      people: people,
+    );
+  }
+
+  @override
   Future<RecurringList> recurringFor(TaskTab division) async {
     final json = await _get('/divisions/${division.id}/recurring');
     return (

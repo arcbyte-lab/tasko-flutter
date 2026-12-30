@@ -8,6 +8,7 @@ import '../task_rules.dart';
 import '../../widgets/pill_button.dart';
 import '../../widgets/user_avatar.dart';
 import 'task_badges.dart';
+import 'team_widgets.dart';
 
 /// Opens [child] as a second sheet over the create sheet. Resolves to the
 /// value passed to [PickerFrame.onDone], or null on cancel.
@@ -509,7 +510,7 @@ class _AssigneePickerState extends State<AssigneePicker> {
           TextField(
             onChanged: (v) => setState(() => _query = v),
             style: TextStyle(fontSize: 15),
-            decoration: _searchDecoration(context, 'Search members'),
+            decoration: searchDecoration(context, 'Search members'),
           ),
           SizedBox(height: 8),
           Flexible(
@@ -533,7 +534,7 @@ class _AssigneePickerState extends State<AssigneePicker> {
   }
 }
 
-InputDecoration _searchDecoration(BuildContext context, String hint) =>
+InputDecoration searchDecoration(BuildContext context, String hint) =>
     InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(color: _c(context).textMuted),
@@ -550,8 +551,9 @@ InputDecoration _searchDecoration(BuildContext context, String hint) =>
     );
 
 /// Everyone active, searched on the server, for adding a project member
-/// (arcbyte decision 0010). [exclude] are the current members. Resolves to
-/// the chosen user.
+/// (arcbyte decision 0010). [exclude] are the current members. The pick joins
+/// as Member unless its pill says PIC (`project ! team ! add-member`).
+/// Resolves to the chosen person and their role.
 class UserSearchPicker extends StatefulWidget {
   const UserSearchPicker({
     super.key,
@@ -568,7 +570,7 @@ class UserSearchPicker extends StatefulWidget {
 
 class _UserSearchPickerState extends State<UserSearchPicker> {
   List<User>? _found;
-  User? _value;
+  Member? _value;
   Timer? _debounce;
   var _latest = 0;
 
@@ -611,7 +613,7 @@ class _UserSearchPickerState extends State<UserSearchPicker> {
             _debounce = Timer(Duration(milliseconds: 300), () => _run(v));
           },
           style: TextStyle(fontSize: 15),
-          decoration: _searchDecoration(context, 'Search people'),
+          decoration: searchDecoration(context, 'Search users'),
         ),
         SizedBox(height: 8),
         Flexible(
@@ -619,12 +621,27 @@ class _UserSearchPickerState extends State<UserSearchPicker> {
             shrinkWrap: true,
             children: [
               for (final u in _found ?? <User>[])
-                MemberRow(
-                  user: u,
-                  subtitle: u.email ?? '',
-                  isMe: false,
-                  selected: u.id == _value?.id,
-                  onTap: () => setState(() => _value = u),
+                Builder(
+                  builder: (context) {
+                    final picked = u.id == _value?.user.id ? _value : null;
+                    return TeamRow(
+                      user: u,
+                      subtitle: u.email ?? '',
+                      isMe: false,
+                      selected: picked != null,
+                      onTap: () => setState(() => _value = Member(u, 'member')),
+                      trailing: [
+                        if (picked != null) ...[
+                          PickedRolePill(
+                            picked.role,
+                            onRole: (r) =>
+                                setState(() => _value = Member(u, r)),
+                          ),
+                          Icon(Icons.check, color: _c(context).tintBlueText),
+                        ],
+                      ],
+                    );
+                  },
                 ),
             ],
           ),

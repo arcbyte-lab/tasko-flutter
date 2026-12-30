@@ -239,6 +239,22 @@ void main() {
       await waitFor(find.text('Approve'), gone: true);
     });
 
+    // After every step that taps this chip: the harness's long press leaves it
+    // deaf to the harness's next tap. A real finger's doesn't.
+    await step('Mira shares a project, and turns the link off', () async {
+      await home();
+      await waitFor(find.text('tasko-web'));
+      await tester.longPress(find.text('tasko-web').first);
+      await tap(find.text('Share'));
+      await waitFor(find.text('Share “tasko-web”'));
+      await tap(find.byType(Switch));
+      await waitFor(find.textContaining('/s/tasko-web-'));
+      await tap(find.byType(Switch));
+      await tap(find.text('Turn off'));
+      await waitFor(find.textContaining('/s/tasko-web-'), gone: true);
+      await tap(find.text('Done'));
+    });
+
     await step('a comment keeps both of its files', () async {
       FilePickerPlatform.instance = _Picker([
         _Picked('first note.txt', 'The first file of the phone check.'),

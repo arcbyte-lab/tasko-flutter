@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/members_cubit.dart';
+import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
 void main() {
@@ -22,7 +23,7 @@ void main() {
 
     test('add, change a role, remove', () async {
       final gita = (await cubit.search('gita')).single;
-      await cubit.add(gita);
+      await cubit.add(Member(gita, 'member'));
       expect(roleOf(gita.id), 'member');
 
       final budi = cubit.state!.firstWhere((m) => m.user.id == 3);
