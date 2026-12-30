@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart' show fontFamily;
 import '../core/toast.dart';
 import '../tasks/http_tasks_api.dart' show ApiException;
 import '../tasks/models.dart';
 import '../tasks/screens/task_detail_page.dart';
 import '../tasks/task_rules.dart';
 import '../tasks/tasks_api.dart';
+import '../widgets/loading.dart';
 import '../widgets/user_avatar.dart';
 import 'notifications_cubit.dart';
 
@@ -32,8 +34,8 @@ Future<int?> showNotificationsSheet(
   );
 }
 
-/// Grabber, NOTIFICATIONS and "Mark all read", then the rows grouped TODAY,
-/// YESTERDAY and by date, a page at a time.
+/// Grabber, the title and "Mark all read", then the rows grouped TODAY,
+/// YESTERDAY and by date, a page at a time; or Loading, nothing, or Retry.
 class NotificationsSheet extends StatefulWidget {
   const NotificationsSheet({super.key, required this.api, required this.now});
 
@@ -79,81 +81,148 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final cubit = context.read<NotificationsCubit>();
-    return BlocBuilder<NotificationsCubit, List<AppNotification>?>(
-      builder: (context, items) {
-        final unread = items?.any((n) => n.unread) ?? false;
+    return BlocBuilder<NotificationsCubit, NotificationsState>(
+      builder: (context, state) {
+        final items = state.items;
         return Container(
-          // The frame's sheet is 766 of its 930.
-          height: MediaQuery.sizeOf(context).height * 0.82,
+          // As tall as what it shows, up to the frame's 766 of 930.
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+          ),
           width: double.infinity,
           decoration: BoxDecoration(
             color: c.surfaceBase,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             border: Border(top: BorderSide(color: c.borderDefault)),
           ),
-          child: Column(
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 8, bottom: 16),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.textFaint,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 15),
-                child: Row(
-                  children: [
-                    // Gives way first under large text sizes.
-                    Expanded(
-                      child: Text(
-                        'NOTIFICATIONS',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: c.textStrong,
+          child: SafeArea(
+            top: false,
+            child: DefaultTextStyle(
+              style: const TextStyle(fontFamily: fontFamily),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 8, bottom: 16),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.textFaint,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+                    child: Row(
+                      children: [
+                        // Gives way first under large text sizes.
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              'Notifications',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 20,
+                                letterSpacing: -1,
+                                fontWeight: FontWeight.w600,
+                                color: c.textStrong,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Nothing to mark while loading or after a failure.
+                        if (items != null) ...[
+                          const SizedBox(width: 12),
+                          _Link(
+                            'Mark all read',
+                            onTap: items.any((n) => n.unread)
+                                ? cubit.markAllRead
+                                : null,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (state.failed)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16, bottom: 24),
+                      child: RetryBanner(
+                        message: "Couldn't load notifications",
+                        onRetry: cubit.load,
+                      ),
+                    )
+                  else if (items == null)
+                    _Message(
+                      'Loading…',
+                      icon: SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.textMuted,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    _Link(
-                      'Mark all read',
-                      onTap: unread ? cubit.markAllRead : null,
+                    )
+                  else if (items.isEmpty)
+                    _Message(
+                      'No notifications',
+                      icon: Icon(
+                        Icons.notifications_none,
+                        size: 24,
+                        color: c.textMuted,
+                      ),
+                    )
+                  else ...[
+                    const SizedBox(height: 16),
+                    Flexible(
+                      child: _List(
+                        rows: items.take(_shown).toList(),
+                        now: widget.now,
+                        onTap: _open,
+                        onLoadMore: items.length > _shown
+                            ? () => setState(
+                                () => _shown += NotificationsSheet.page,
+                              )
+                            : null,
+                      ),
                     ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: switch (items) {
-                  null => const Center(child: CircularProgressIndicator()),
-                  [] => Center(
-                    child: Text(
-                      'No notifications',
-                      style: TextStyle(fontSize: 15, color: c.textMuted),
-                    ),
-                  ),
-                  final list => _List(
-                    rows: list.take(_shown).toList(),
-                    now: widget.now,
-                    onTap: _open,
-                    onLoadMore: list.length > _shown
-                        ? () =>
-                              setState(() => _shown += NotificationsSheet.page)
-                        : null,
-                  ),
-                },
-              ),
-            ],
+            ),
           ),
         );
       },
     );
   }
+}
+
+/// An icon over a word, where the list would be.
+class _Message extends StatelessWidget {
+  const _Message(this.text, {required this.icon});
+
+  final String text;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 52, bottom: 44),
+    child: Column(
+      children: [
+        SizedBox.square(dimension: 24, child: Center(child: icon)),
+        const SizedBox(height: 8),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: AppColors.of(context).textMuted,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The rows under their day labels, and "Load more" while there is more.
@@ -179,6 +248,7 @@ class _List extends StatelessWidget {
       (days[notificationDay(n.createdAt, now)] ??= []).add(n);
     }
     return ListView(
+      shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(15, 0, 15, 24),
       children: [
         for (final MapEntry(key: day, value: group) in days.entries) ...[
@@ -187,8 +257,8 @@ class _List extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              letterSpacing: 0.18,
-              color: c.textMuted.withValues(alpha: 0.5),
+              letterSpacing: 0.5,
+              color: c.textMuted,
             ),
           ),
           const SizedBox(height: 14),
@@ -198,7 +268,7 @@ class _List extends StatelessWidget {
           ],
         ],
         if (onLoadMore != null)
-          Center(child: _Link('Load more', onTap: onLoadMore)),
+          Center(child: SmallPill('Load more', onTap: onLoadMore!)),
       ],
     );
   }
@@ -228,7 +298,11 @@ class _Row extends StatelessWidget {
               children: [
                 Text(
                   n.text,
-                  style: TextStyle(fontSize: 15, color: c.textDefault),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: n.unread ? FontWeight.w500 : null,
+                    color: n.unread ? c.textStrong : c.textDefault,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(

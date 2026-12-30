@@ -46,18 +46,19 @@ void main() {
       t.data,
   ];
 
-  testWidgets('the home card opens it: counts, My Tasks / Private / project '
-      'chips, the list, and no calendar', (tester) async {
+  testWidgets('the home card opens it: the bell, counts, My Tasks / Private / '
+      'division / project chips, the list, and no calendar', (tester) async {
     await open(tester);
     expect(find.byType(WorkbenchView), findsOneWidget);
-    expect(find.text('MY WORKBENCH'), findsOneWidget);
+    expect(find.text('My Workbench'), findsOneWidget);
     expect(find.text('HOME'), findsOneWidget); // the back pill
-    expect(find.byTooltip('Notifications'), findsNothing);
+    expect(find.byTooltip('Notifications, unread'), findsOneWidget);
     expect(find.byTooltip('Create'), findsOneWidget);
     expect(find.text('In progress'), findsOneWidget);
     expect(chips(tester), [
       'My Tasks',
       'Private',
+      'tech',
       'tasko-web',
       'tasko-app',
       'old-site',
@@ -84,6 +85,20 @@ void main() {
     );
   });
 
+  testWidgets('a project chip opens its menu when held, as on Home', (
+    tester,
+  ) async {
+    await open(tester);
+    final chip = find.descendant(
+      of: find.byType(TabChips),
+      matching: find.text('tasko-web'),
+    );
+    await tester.ensureVisible(chip);
+    await tester.longPress(chip);
+    await tester.pumpAndSettle();
+    expect(find.text('Open info'), findsOneWidget);
+  });
+
   testWidgets('the back pill returns home on All Tasks', (tester) async {
     await open(tester);
     await tester.tap(find.text('HOME'));
@@ -98,6 +113,6 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(WorkbenchView), findsNothing);
-    expect(find.text('HOME'), findsOneWidget); // home's title now
+    expect(find.text('Home'), findsOneWidget); // home's title now
   });
 }

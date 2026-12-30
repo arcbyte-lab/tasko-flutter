@@ -84,7 +84,7 @@ class HomeView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 HomeTitle(
-                  title: 'HOME',
+                  title: 'Home',
                   state: state,
                   unread: state.unread > 0,
                   onNotifications: onNotifications,
@@ -156,9 +156,9 @@ class HomeView extends StatelessWidget {
                 !state.failed &&
                 state.hasWork)
               Positioned(
-                left: 15,
-                right: 15,
-                bottom: 12,
+                left: 17,
+                right: 17,
+                bottom: 21,
                 child: WorkbenchCard(
                   workload: state.workload,
                   onTap: onOpenWorkbench,
@@ -173,7 +173,7 @@ class HomeView extends StatelessWidget {
 
 /// The top bar's bell and create buttons, the page title, and the viewer's
 /// name with their role pill ("Supervisor @tech"). Shared with My Workbench,
-/// which puts a back pill on the left and has no bell.
+/// which puts a back pill on the left.
 class HomeTitle extends StatelessWidget {
   const HomeTitle({
     super.key,
@@ -202,29 +202,32 @@ class HomeTitle extends StatelessWidget {
     final user = state.user;
     final bell = onNotifications;
     return Padding(
+      // Frame: the ring 8 into the 60 of the actions strip, the title 18 under
+      // it, and 12 below the name.
       padding: const EdgeInsets.fromLTRB(15, 8, 15, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            height: 44,
+            height: 38,
             child: Row(
               children: [
                 ?leading,
                 const Spacer(),
                 if (bell != null) ...[
                   BellButton(unread: unread, onTap: bell),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                 ],
                 CreateRing(actions: createActions),
               ],
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 32),
           Text(
             title,
             style: TextStyle(
               fontSize: 28,
+              height: 36 / 28,
               fontWeight: FontWeight.w500,
               letterSpacing: -1,
               color: c.textStrong,
@@ -338,8 +341,10 @@ class SearchPill extends StatelessWidget {
   }
 }
 
-/// The filter strip's chips: the selected one is blue. [onLongPress] is
-/// for a project's actions menu (B40).
+/// The filter strip's chips: the selected one is blue. A chip with a menu has
+/// a ring and opens it when held (rules.md, "Chip menu"); one without is a
+/// plain pill. A project's menu is for everyone in it (B40); a division's
+/// holds only Share, which comes with v2-B51.
 class TabChips extends StatelessWidget {
   const TabChips({
     super.key,
@@ -365,61 +370,86 @@ class TabChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final hold = onLongPress;
     // A handful of chips: built at once, so none is missing off screen.
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
       child: Row(
+        spacing: 4,
         children: [
           for (final t in tabs)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Semantics(
-                button: true,
-                selected: t == active,
-                child: Builder(
-                  builder: (chip) => GestureDetector(
-                    onTap: () => onSelect(t),
-                    onLongPress: hold == null || t.kind != TabKind.project
-                        ? null
-                        : () {
-                            final box = chip.findRenderObject()! as RenderBox;
-                            hold(t, box.localToGlobal(Offset.zero) & box.size);
-                          },
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: ShapeDecoration(
-                        shape: StadiumBorder(
-                          side: BorderSide(color: c.borderDefault),
-                        ),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: ShapeDecoration(
-                          color: t == active
-                              ? c.actionPrimary
-                              : c.surfaceRaised,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          label(t),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: t == active ? c.textOnColor : c.textStrong,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            _Chip(
+              label(t),
+              selected: t == active,
+              onTap: () => onSelect(t),
+              onHold: onLongPress == null || t.kind != TabKind.project
+                  ? null
+                  : (rect) => onLongPress!(t, rect),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(
+    this.label, {
+    required this.selected,
+    required this.onTap,
+    required this.onHold,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// Null: no menu, so no ring.
+  final ValueChanged<Rect>? onHold;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final hold = onHold;
+    final pill = Container(
+      height: hold == null ? 29 : 23,
+      alignment: Alignment.center,
+      padding: EdgeInsets.symmetric(horizontal: hold == null ? 10 : 8),
+      decoration: ShapeDecoration(
+        color: selected ? c.actionPrimary : c.surfaceRaised,
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          letterSpacing: 0,
+          color: selected ? c.textOnColor : c.textStrong,
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      onLongPressHint: hold == null ? null : 'Open its menu',
+      child: GestureDetector(
+        onTap: onTap,
+        onLongPress: hold == null
+            ? null
+            : () {
+                final box = context.findRenderObject()! as RenderBox;
+                hold(box.localToGlobal(Offset.zero) & box.size);
+              },
+        child: hold == null
+            ? pill
+            : Container(
+                key: ValueKey('ring $label'),
+                padding: const EdgeInsets.all(2),
+                decoration: ShapeDecoration(
+                  shape: StadiumBorder(side: BorderSide(color: c.borderRing)),
+                ),
+                child: pill,
+              ),
       ),
     );
   }
@@ -517,7 +547,7 @@ class WorkbenchCard extends StatelessWidget {
         color: c.surfacePure,
         // Lifts the card off the list; in light it is white on white.
         elevation: 6,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(19),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -535,7 +565,7 @@ class WorkbenchCard extends StatelessWidget {
                     color: c.textMuted,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 WorkloadRow(workload),
               ],
             ),
@@ -559,7 +589,7 @@ class WorkloadRow extends StatelessWidget {
     final stats = [
       (workload.inProgress, 'In progress', c.tintBlueText, c.actionPrimary),
       (workload.toReview, 'To review', c.tintOrangeText, c.tintOrangeText),
-      (workload.dueSoon, 'Due soon', c.tintAmberText, c.tintAmberText),
+      (workload.dueSoon, 'Due soon', c.textMuted, c.textMuted),
       (workload.overdue, 'Overdue', c.tintRedText, c.actionDanger),
     ];
     return Row(
@@ -572,8 +602,9 @@ class WorkloadRow extends StatelessWidget {
                 Text(
                   '$n',
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 18,
+                    height: 23 / 18,
+                    fontWeight: FontWeight.w600,
                     color: count,
                   ),
                 ),
@@ -652,7 +683,7 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 14, 15, 6),
+      padding: const EdgeInsets.fromLTRB(15, 10, 15, 4),
       child: Text(
         label.toUpperCase(),
         style: TextStyle(
@@ -683,18 +714,22 @@ class _CompletedRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 14, 15, 10),
+        padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
         child: Row(
           children: [
             Text(
               'Completed ($count)',
-              style: TextStyle(fontSize: 13, color: c.textMuted),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: c.textMuted,
+              ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Icon(
               open ? Icons.expand_less : Icons.expand_more,
-              size: 18,
-              color: c.textMuted,
+              size: 24,
+              color: c.iconDefault,
             ),
           ],
         ),
@@ -718,12 +753,16 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             'No tasks here',
-            style: TextStyle(fontSize: 15, color: c.textFaint),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: c.textMuted,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             'Tap + to add one',
-            style: TextStyle(fontSize: 13, color: c.textSubtle),
+            style: TextStyle(fontSize: 13, color: c.textMuted),
           ),
         ],
       ),
@@ -782,7 +821,14 @@ class WorkbenchView extends StatelessWidget {
     required this.onOpen,
     required this.createActions,
     required this.onSearch,
+    required this.onNotifications,
+    this.onHoldProject,
   });
+
+  final VoidCallback onNotifications;
+
+  /// As on Home (B40).
+  final void Function(TaskTab project, Rect chip)? onHoldProject;
 
   final HomeState state;
   final VoidCallback onBack;
@@ -816,17 +862,24 @@ class WorkbenchView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               HomeTitle(
-                title: 'MY WORKBENCH',
+                title: 'My Workbench',
                 state: state,
                 leading: BackPill(onBack, label: 'HOME'),
+                unread: state.unread > 0,
+                onNotifications: onNotifications,
                 createActions: createActions,
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
+                padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
                 child: WorkloadRow(state.workload),
               ),
               SearchPill(text: state.query, onChanged: onSearch),
-              TabChips(tabs: tabs, active: active, onSelect: onSelectTab),
+              TabChips(
+                tabs: tabs,
+                active: active,
+                onSelect: onSelectTab,
+                onLongPress: onHoldProject,
+              ),
               Expanded(
                 child: TaskList(
                   page: state,

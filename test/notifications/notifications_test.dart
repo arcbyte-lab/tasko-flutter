@@ -28,7 +28,7 @@ void main() {
     });
 
     AppNotification row(String id) =>
-        cubit.state!.firstWhere((n) => n.id == id);
+        cubit.state.items!.firstWhere((n) => n.id == id);
 
     test('closed before the answer: nothing is thrown', () async {
       final marking = cubit.markAllRead();
@@ -37,7 +37,7 @@ void main() {
     });
 
     test('Mira’s five, newest first, two unread (v2-A6, v2-B11)', () {
-      final list = cubit.state!;
+      final list = cubit.state.items!;
       expect(list.map((n) => n.text), [
         'Ana assigned you Prepare the sprint demo',
         'Budi sent Check the onboarding screenshots for review',
@@ -49,7 +49,7 @@ void main() {
     });
 
     test('each row carries what it points at (v2-A8)', () {
-      expect(cubit.state!.map((n) => (n.taskId, n.projectId)), [
+      expect(cubit.state.items!.map((n) => (n.taskId, n.projectId)), [
         (api.idOf('tasks', 'web-tomorrow'), null),
         (api.idOf('tasks', 'web-to-review'), null),
         (api.idOf('tasks', 'web-in-progress'), null),
@@ -86,10 +86,10 @@ void main() {
     });
 
     test('mark one, then all, read', () async {
-      await cubit.markRead(cubit.state!.first);
-      expect(cubit.state!.where((n) => n.unread), hasLength(1));
+      await cubit.markRead(cubit.state.items!.first);
+      expect(cubit.state.items!.where((n) => n.unread), hasLength(1));
       await cubit.markAllRead();
-      expect(cubit.state!.where((n) => n.unread), isEmpty);
+      expect(cubit.state.items!.where((n) => n.unread), isEmpty);
     });
   });
 
@@ -167,7 +167,7 @@ void main() {
       testWidgets('rows under TODAY, YESTERDAY and their dates, with times; '
           'unread ones marked', (tester) async {
         await pumpSheet(tester, theme);
-        expect(find.text('NOTIFICATIONS'), findsOneWidget);
+        expect(find.text('Notifications'), findsOneWidget);
         for (final day in ['TODAY', 'YESTERDAY', 'MON, OCT 5', 'FRI, OCT 2']) {
           expect(find.text(day), findsOneWidget, reason: day);
         }
@@ -228,6 +228,21 @@ void main() {
     expect(find.byTooltip('Notifications, unread'), findsNothing);
   });
 
+  testWidgets('a failed load offers Retry, with nothing to mark (v2-B47)', (
+    tester,
+  ) async {
+    await openBell(tester, api: _Down(fixtureJson(), today: now));
+    expect(find.text("Couldn't load notifications"), findsOneWidget);
+    expect(find.text('Mark all read'), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't load notifications"), findsNothing);
+    expect(
+      find.text('Ana assigned you Prepare the sprint demo'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a task row opens the task’s detail (0038)', (tester) async {
     await openBell(tester);
     await tester.tap(find.text('Ana assigned you Prepare the sprint demo'));
@@ -257,6 +272,17 @@ void main() {
     expect(find.byType(NotificationsSheet), findsOneWidget);
     await tester.pump(const Duration(seconds: 3)); // the toast leaves
   });
+}
+
+/// The bell's first load fails; Home's own, before it, and Retry work.
+class _Down extends FixtureTasksApi {
+  _Down(super.json, {required super.today}) : super.fromJson();
+
+  var _calls = 0;
+
+  @override
+  Future<List<AppNotification>> notifications() async =>
+      ++_calls == 2 ? throw Exception('offline') : super.notifications();
 }
 
 /// Every task answers 403, as for one the viewer was removed from.

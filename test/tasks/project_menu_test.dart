@@ -60,6 +60,8 @@ void main() {
       find.descendant(of: find.byType(TabChips), matching: find.text(name));
 
   Future<void> hold(WidgetTester tester, String name) async {
+    await tester.ensureVisible(chip(name));
+    await tester.pumpAndSettle();
     await tester.longPress(chip(name));
     await tester.pumpAndSettle();
   }
