@@ -34,6 +34,25 @@ class EditCallbacks {
   final VoidCallback onSave;
 }
 
+/// A field in edit mode: grey, with no line round it.
+InputDecoration editField(BuildContext context, String hint) {
+  final c = AppColors.of(context);
+  final border = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: BorderSide(color: c.surfaceRaised),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: c.textSubtle),
+    filled: true,
+    fillColor: c.surfaceRaised,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    border: border,
+    enabledBorder: border,
+  );
+}
+
 /// The detail in edit mode: the title and note as fields; priority, due
 /// date, assignee and proof as pickers, each only for those who may change
 /// it (0018, 0040). There is no reviewer to pick (0040).
@@ -80,23 +99,6 @@ class _TaskEditBodyState extends State<TaskEditBody> {
     final due = d.dueDate;
     final assignee = s.draftAssignee;
 
-    InputDecoration field(String hint) => InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: c.textSubtle),
-      filled: true,
-      fillColor: c.surfaceRaised,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: c.surfaceRaised),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: c.surfaceRaised),
-      ),
-    );
-
     Widget chevron() =>
         Icon(Icons.keyboard_arrow_down, size: 20, color: c.iconDefault);
 
@@ -127,7 +129,7 @@ class _TaskEditBodyState extends State<TaskEditBody> {
           ),
           minLines: 1,
           maxLines: 3,
-          decoration: field('Title'),
+          decoration: editField(context, 'Title'),
         ),
         const SizedBox(height: 8),
         Row(
@@ -267,7 +269,7 @@ class _TaskEditBodyState extends State<TaskEditBody> {
           minLines: 3,
           maxLines: 8,
           style: TextStyle(fontSize: 15, color: c.textMuted),
-          decoration: field('Add note'),
+          decoration: editField(context, 'Add note'),
         ),
         if (widget.subtasks case final subtasks?) ...[
           const SizedBox(height: 16),
@@ -283,7 +285,9 @@ class TaskEditBar extends StatelessWidget {
   const TaskEditBar({super.key, required this.onCancel, required this.onSave});
 
   final VoidCallback onCancel;
-  final VoidCallback onSave;
+
+  /// Null while there is nothing to save.
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) => Padding(

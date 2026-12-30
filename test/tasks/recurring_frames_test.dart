@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/create_task_sheet.dart';
 import 'package:tasko/tasks/screens/recurring_screen.dart';
-import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/create_menu.dart';
 import 'package:tasko/tasks/widgets/task_badges.dart';
 import 'package:tasko/widgets/loading.dart';
@@ -48,10 +46,7 @@ void main() {
       MaterialApp(
         theme: theme,
         home: Scaffold(
-          body: RepositoryProvider<TasksApi>.value(
-            value: a,
-            child: RecurringTab(now: today),
-          ),
+          body: inShell(a, today, RecurringTab(onHome: () {}, now: today)),
         ),
       ),
     );
@@ -67,12 +62,16 @@ void main() {
   for (final (mode, theme) in [('dark', darkTheme), ('light', lightTheme)]) {
     group(mode, () {
       testWidgets('recurring ! setup-list ! schedule-rows: a member reads '
-          'every state, no create', (tester) async {
+          'every state, and can make only a task', (tester) async {
         await open(tester, theme);
         expect(find.text('Recurring'), findsOneWidget);
         expect(find.text('@tech'), findsOneWidget);
         expect(find.text('5 RUNNING · 1 PAUSED · 1 ENDED'), findsOneWidget);
-        expect(find.byType(CreateRing), findsNothing);
+        await tap(tester, find.byType(CreateRing));
+        expect(find.text('New Task'), findsOneWidget);
+        expect(find.text('New Recurring Task'), findsNothing);
+        await tester.tapAt(const Offset(10, 600));
+        await tester.pumpAndSettle();
         for (final line in [
           'Budi · Every weekday · next Thu, Oct 8',
           'Budi · Every week on Mon · next Mon, Oct 12 · 3 left',
@@ -113,10 +112,8 @@ void main() {
       testWidgets('an empty division, for its lead', (tester) async {
         await open(tester, theme, viewer: 'indra');
         expect(find.text('@design'), findsOneWidget);
-        expect(
-          find.text('No recurring tasks yet. Make one with the + button.'),
-          findsOneWidget,
-        );
+        expect(find.text('No recurring tasks yet'), findsOneWidget);
+        expect(find.text('Make one with the + button'), findsOneWidget);
       });
 
       testWidgets('loading, then a failed load and Retry', (tester) async {

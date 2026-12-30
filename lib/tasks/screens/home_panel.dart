@@ -33,8 +33,14 @@ Future<bool> openNotifications(BuildContext context) async {
 
 /// The create menu (B39), narrowed to what the viewer may do: New Project
 /// for division leads only (0010), New Task, and New Recurring Task for
-/// division leads (0012, 0024).
-List<CreateAction> createActions(BuildContext context, HomeState state) {
+/// division leads (0012, 0024). Off Home, [onProject] runs once a project was
+/// made, and [onCreated] once a task's sheet has closed.
+List<CreateAction> createActions(
+  BuildContext context,
+  HomeState state, {
+  VoidCallback? onProject,
+  VoidCallback? onCreated,
+}) {
   final cubit = context.read<HomeCubit>();
   final api = context.read<TasksApi>();
   final places = [
@@ -56,7 +62,9 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
             me: state.user!,
             today: state.today,
           );
-          if (tab != null) await cubit.addTab(tab);
+          if (tab == null) return;
+          await cubit.addTab(tab);
+          onProject?.call();
         },
       ),
     (
@@ -72,6 +80,7 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
           today: state.today,
           tabs: places,
         );
+        onCreated?.call();
         await cubit.reload();
       },
     ),
@@ -88,6 +97,7 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
             tabs: leads,
             repeat: Repeat(weekdays: [state.today.weekday]),
           );
+          onCreated?.call();
           await cubit.reload();
         },
       ),

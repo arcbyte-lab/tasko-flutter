@@ -282,7 +282,11 @@ void main() {
     await step('a plain member can’t make a recurring task', () async {
       await tap(find.byTooltip('Recurring'));
       await waitFor(find.text('Standup notes'));
-      expect(find.byTooltip('Create'), findsNothing);
+      await tap(find.byTooltip('Create'));
+      await waitFor(find.text('New Task'));
+      expect(find.text('New Recurring Task'), findsNothing);
+      await tester.tapAt(const Offset(10, 600)); // closes the menu
+      await waitFor(find.text('New Task'), gone: true);
     });
 
     await step('Ana makes one, and it is listed', () async {

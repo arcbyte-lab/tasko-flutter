@@ -502,36 +502,14 @@ class _TopBar extends StatelessWidget {
             ),
           // `more ! menu`: Archive, for the task's creator (0030).
           if (write && d.canArchive)
-            MenuAnchor(
-              style: MenuStyle(
-                backgroundColor: WidgetStatePropertyAll(
-                  AppColors.of(context).surfaceRaised,
-                ),
+            MoreMenu([
+              (
+                icon: Icons.delete_outline,
+                label: 'Archive',
+                danger: true,
+                onTap: onArchive,
               ),
-              menuChildren: [
-                MenuItemButton(
-                  leadingIcon: Icon(
-                    Icons.delete_outline,
-                    color: AppColors.of(context).tintRedText,
-                  ),
-                  onPressed: onArchive,
-                  child: Text(
-                    'Archive',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.of(context).tintRedText,
-                    ),
-                  ),
-                ),
-              ],
-              builder: (context, menu, _) => RoundButton(
-                icon: Icons.more_horiz,
-                tooltip: 'More',
-                active: menu.isOpen,
-                onTap: () => menu.isOpen ? menu.close() : menu.open(),
-              ),
-            ),
+            ]),
         ],
       ),
     );

@@ -339,7 +339,14 @@ String? roleLabel(List<TaskTab> tabs) {
 
 /// The `filter-strip ! search-bar`: typing filters the list by task name.
 class SearchPill extends StatelessWidget {
-  const SearchPill({super.key, this.text, required this.onChanged});
+  const SearchPill({
+    super.key,
+    this.text,
+    this.hint = 'Search tasks',
+    required this.onChanged,
+  });
+
+  final String hint;
 
   /// The search still on when the box is built again, after another tab.
   final String? text;
@@ -360,7 +367,7 @@ class SearchPill extends StatelessWidget {
             filled: true,
             fillColor: c.surfaceRaised,
             contentPadding: EdgeInsets.zero,
-            hintText: 'Search tasks',
+            hintText: hint,
             hintStyle: TextStyle(color: c.textSubtle),
             // `filter-strip ! search-bar`: icon/default at half opacity.
             prefixIcon: Icon(
@@ -416,7 +423,7 @@ class TabChips extends StatelessWidget {
         spacing: 4,
         children: [
           for (final t in tabs)
-            _Chip(
+            FilterPill(
               label(t),
               selected: t == active,
               onTap: () => onSelect(t),
@@ -432,12 +439,14 @@ class TabChips extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip(
+/// One chip of a filter strip: Home's, and Media's.
+class FilterPill extends StatelessWidget {
+  const FilterPill(
     this.label, {
+    super.key,
     required this.selected,
     required this.onTap,
-    required this.onHold,
+    this.onHold,
   });
 
   final String label;
@@ -554,7 +563,13 @@ class TaskList extends StatelessWidget {
             ),
           ),
         if (listed.isEmpty && completed.isEmpty)
-          _EmptyState(canAdd: canAdd)
+          Padding(
+            padding: const EdgeInsets.only(top: 56),
+            child: EmptyNote(
+              'No tasks here',
+              hint: canAdd ? 'Tap + to add one' : null,
+            ),
+          )
         else
           for (final s in page.sections) ...[
             if (s.label != null) _GroupHeader(s.label!, alert: s.alert),
@@ -777,42 +792,6 @@ class _CompletedRow extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// `home ! empty`: an inbox, "No tasks here", "Tap + to add one".
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.canAdd});
-
-  final bool canAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 56),
-      child: Column(
-        children: [
-          Icon(Icons.inbox_outlined, size: 36, color: c.textFaint),
-          const SizedBox(height: 12),
-          Text(
-            'No tasks here',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: c.textMuted,
-            ),
-          ),
-          if (canAdd) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Tap + to add one',
-              style: TextStyle(fontSize: 13, color: c.textMuted),
-            ),
-          ],
-        ],
       ),
     );
   }

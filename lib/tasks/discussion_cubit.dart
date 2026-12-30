@@ -5,13 +5,19 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'models.dart';
 import 'tasks_api.dart';
 
-/// The list, null while loading; [failed] when the last load failed.
-typedef DiscussionListState = ({DiscussionList? list, bool failed});
+/// The list, null while loading, and the search it answers; [failed] when the
+/// last load failed.
+typedef DiscussionListState = ({
+  DiscussionList? list,
+  String query,
+  bool failed,
+});
 
 /// The Discussion list (hifi H13): tasks with comments, newest first,
 /// searched by task name or code.
 class DiscussionListCubit extends Cubit<DiscussionListState> {
-  DiscussionListCubit(this._api) : super((list: null, failed: false));
+  DiscussionListCubit(this._api)
+    : super((list: null, query: '', failed: false));
 
   final TasksApi _api;
   String _query = '';
@@ -27,16 +33,17 @@ class DiscussionListCubit extends Cubit<DiscussionListState> {
 
   /// A failed reload keeps what is on screen.
   Future<void> load([String? query]) async {
-    _query = query ?? _query;
+    final asked = _query = query ?? _query;
     try {
-      emit((list: await _api.discussions(query: _query), failed: false));
+      final list = await _api.discussions(query: asked);
+      emit((list: list, query: asked, failed: false));
     } catch (_) {
-      if (state.list == null) emit((list: null, failed: true));
+      if (state.list == null) emit((list: null, query: asked, failed: true));
     }
   }
 
   Future<void> retry() {
-    emit((list: null, failed: false));
+    emit((list: null, query: '', failed: false));
     return load();
   }
 }

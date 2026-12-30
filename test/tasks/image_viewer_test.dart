@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/models.dart';
@@ -7,6 +6,8 @@ import 'package:tasko/tasks/screens/image_viewer.dart';
 import 'package:tasko/tasks/screens/media_screen.dart';
 import 'package:tasko/tasks/screens/task_detail_page.dart';
 import 'package:tasko/tasks/tasks_api.dart';
+
+import '../fixture.dart';
 
 void main() {
   final now = DateTime(2026, 11, 3, 10);
@@ -24,9 +25,11 @@ void main() {
       MaterialApp(
         theme: darkTheme,
         home: Scaffold(
-          body: RepositoryProvider<TasksApi>.value(
-            value: FakeTasksApi(today: now),
-            child: MediaTab(
+          body: inShell(
+            FakeTasksApi(today: now),
+            now,
+            MediaTab(
+              onHome: () {},
               now: now,
               download: (f) async {
                 if (saveFails) throw Exception('denied');

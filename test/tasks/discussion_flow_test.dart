@@ -112,7 +112,7 @@ void main() {
     await openList(tester);
     await tester.enterText(find.byType(TextField), 'nothing');
     await tester.pumpAndSettle();
-    expect(find.text('No discussions match “nothing”.'), findsOneWidget);
+    expect(find.text('No discussions match “nothing”'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'tw-0041');
     await tester.pumpAndSettle();
     expect(find.text('Fix login redirect'), findsOneWidget);

@@ -373,6 +373,7 @@ class HttpTasksApi implements TasksApi {
           tabName: d['tab']['name'] as String,
           lastAuthor: _user(d['last']['author']),
           lastBody: d['last']['body'] as String,
+          lastFiles: d['lastFiles'] as int? ?? 0,
           lastAt: _time(d['last']['createdAt'])!,
           unread: d['unread'] as int,
           readOnly: d['readOnly'] as bool? ?? false,

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/media_screen.dart';
 import 'package:tasko/tasks/tasks_api.dart';
+
+import '../fixture.dart';
 
 /// Fails the first folder load, to show the error state.
 class _FlakyApi extends FakeTasksApi {
@@ -31,10 +32,7 @@ void main() {
       MaterialApp(
         theme: darkTheme,
         home: Scaffold(
-          body: RepositoryProvider<TasksApi>.value(
-            value: api,
-            child: MediaTab(now: now),
-          ),
+          body: inShell(api, now, MediaTab(onHome: () {}, now: now)),
         ),
       ),
     );
@@ -86,7 +84,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tasko App'));
     await tester.pumpAndSettle();
-    expect(find.text('0 TASK FOLDERS'), findsOneWidget);
     expect(find.text('No task folders yet'), findsOneWidget);
     await tester.tap(find.text('MEDIA'));
     await tester.pumpAndSettle();

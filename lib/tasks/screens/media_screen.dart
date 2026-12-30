@@ -3,18 +3,23 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/back_pill.dart';
+import '../../widgets/loading.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
+import 'home_view.dart';
 import 'image_viewer.dart';
+import 'tab_top.dart';
 
 /// The Media tab (B25), frames `media ! default`, `media ! project` and
 /// `media ! files`: folders, then a folder's task folders, then a task's
 /// files. The open folder and task are UI state; the nav bar stays below.
 class MediaTab extends StatefulWidget {
-  const MediaTab({super.key, this.now, this.download});
+  const MediaTab({super.key, required this.onHome, this.now, this.download});
+
+  final VoidCallback onHome;
 
   /// For tests; the clock otherwise.
   final DateTime? now;
@@ -40,6 +45,7 @@ class _MediaTabState extends State<MediaTab> {
     final task = _task;
     final page = switch ((folder, task)) {
       (null, _) => _FoldersPage(
+        onHome: widget.onHome,
         load: api.mediaFolders,
         now: now,
         onOpen: (f) => setState(() => _folder = f),
@@ -85,11 +91,13 @@ class _MediaTabState extends State<MediaTab> {
 
 class _FoldersPage extends StatefulWidget {
   const _FoldersPage({
+    required this.onHome,
     required this.load,
     required this.now,
     required this.onOpen,
   });
 
+  final VoidCallback onHome;
   final Future<({List<MediaFolder> projects, List<MediaFolder> divisions})>
   Function()
   load;
@@ -106,7 +114,7 @@ class _FoldersPageState extends State<_FoldersPage> {
 
   @override
   Widget build(BuildContext context) => _Page(
-    title: 'Media',
+    top: TabTop(title: 'Media', onHome: widget.onHome),
     onSearch: (q) => setState(() => _query = q),
     chips: _Chips(
       labels: const ['Projects', 'Divisions'],
@@ -128,7 +136,7 @@ class _FoldersPageState extends State<_FoldersPage> {
           ).toUpperCase(),
           empty: _query.isEmpty
               ? 'No ${_divisions ? 'division' : 'project'} folders yet'
-              : 'No folder matches "$_query"',
+              : 'No folder matches “${_query.trim()}”',
           children: [
             for (final f in folders)
               _FolderRow(
@@ -170,8 +178,10 @@ class _TaskFoldersPageState extends State<_TaskFoldersPage> {
 
   @override
   Widget build(BuildContext context) => _Page(
-    back: BackPill(widget.onBack, label: 'MEDIA'),
-    title: widget.folder.name,
+    top: _FolderTop(
+      back: BackPill(widget.onBack, label: 'MEDIA'),
+      title: widget.folder.name,
+    ),
     onSearch: (q) => setState(() => _query = q),
     body: _Loader(
       load: widget.load,
@@ -181,7 +191,7 @@ class _TaskFoldersPageState extends State<_TaskFoldersPage> {
           summary: _count(tasks.length, 'TASK FOLDER').toUpperCase(),
           empty: _query.isEmpty
               ? 'No task folders yet'
-              : 'No task matches "$_query"',
+              : 'No task matches “${_query.trim()}”',
           children: [
             for (final t in tasks)
               _FolderRow(
@@ -230,8 +240,10 @@ class _FilesPageState extends State<_FilesPage> {
 
   @override
   Widget build(BuildContext context) => _Page(
-    back: BackPill(widget.onBack, label: widget.folder.name.toUpperCase()),
-    title: widget.task.name,
+    top: _FolderTop(
+      back: BackPill(widget.onBack, label: widget.folder.name.toUpperCase()),
+      title: widget.task.name,
+    ),
     onSearch: (q) => setState(() => _query = q),
     chips: _Chips(
       labels: const ['All', 'Images', 'Documents'],
@@ -256,7 +268,7 @@ class _FilesPageState extends State<_FilesPage> {
         return _List(
           summary: _count(files.length, 'FILE').toUpperCase(),
           empty: _query.isNotEmpty
-              ? 'No file matches "$_query"'
+              ? 'No file matches “${_query.trim()}”'
               : const [
                   'No files here yet',
                   'No images here',
@@ -270,7 +282,7 @@ class _FilesPageState extends State<_FilesPage> {
                 now: widget.now,
                 onTap: f.type == MediaType.image
                     ? () => widget.onOpenImage(images, images.indexOf(f))
-                    : () => openOutside(context, f),
+                    : () => openOutside(context, f, up: aboveNavBar),
               ),
           ],
         );
@@ -279,13 +291,20 @@ class _FilesPageState extends State<_FilesPage> {
   );
 }
 
-/// Hands a document or link to the phone.
-Future<void> openOutside(BuildContext context, MediaFile f) async {
+/// Hands a document or link to the phone. [up] lifts the toast when no app
+/// takes it.
+Future<void> openOutside(
+  BuildContext context,
+  MediaFile f, {
+  double up = 0,
+}) async {
   final ok = await launchUrl(
     Uri.parse(f.url),
     mode: LaunchMode.externalApplication,
   );
-  if (!ok && context.mounted) showToast(context, 'No app can open ${f.name}');
+  if (!ok && context.mounted) {
+    showToast(context, 'No app can open ${f.name}', error: true, up: up);
+  }
 }
 
 /// The images among [files], in grid order: what the viewer swipes through.
@@ -315,80 +334,68 @@ String fileSize(int bytes) {
   return '${n < 10 ? n.toStringAsFixed(1) : n.round()} $unit';
 }
 
-/// Back pill, page title, search bar and chips over [body].
+/// A folder's back pill and name.
+class _FolderTop extends StatelessWidget {
+  const _FolderTop({required this.back, required this.title});
+
+  final Widget back;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        height: 60,
+        padding: const EdgeInsets.fromLTRB(15, 8, 15, 14),
+        alignment: Alignment.centerLeft,
+        child: back,
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(15, 18, 15, 12),
+        child: Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -1,
+            color: AppColors.of(context).textStrong,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// [top], the search bar and chips over [body].
 class _Page extends StatelessWidget {
   const _Page({
-    this.back,
-    required this.title,
+    required this.top,
     required this.onSearch,
     this.chips,
     required this.body,
   });
 
-  final Widget? back;
-  final String title;
+  final Widget top;
   final ValueChanged<String> onSearch;
   final Widget? chips;
   final Widget body;
 
   @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 60,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(15, 8, 15, 14),
-            child: Align(alignment: Alignment.centerLeft, child: back),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(15, 18, 15, 12),
-          child: Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w500,
-              letterSpacing: -1,
-              color: c.textStrong,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
-          child: SizedBox(
-            height: 32,
-            child: TextField(
-              onChanged: onSearch,
-              style: TextStyle(fontSize: 14, color: c.textStrong),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: c.surfaceRaised,
-                contentPadding: EdgeInsets.zero,
-                hintText: 'Search',
-                hintStyle: TextStyle(color: c.textSubtle),
-                prefixIcon: Icon(Icons.search, color: c.iconDefault),
-                prefixIconConstraints: const BoxConstraints(minWidth: 32),
-                border: const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(100)),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-        ),
-        ?chips,
-        Expanded(child: body),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      top,
+      SearchPill(hint: 'Search', onChanged: onSearch),
+      ?chips,
+      Expanded(child: body),
+    ],
+  );
 }
 
-/// The `filter-strip` chips: the selected one is blue.
+/// The `filter-strip` chips.
 class _Chips extends StatelessWidget {
   const _Chips({
     required this.labels,
@@ -401,50 +408,16 @@ class _Chips extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
-      child: Wrap(
-        spacing: 4,
-        children: [
-          for (final (i, label) in labels.indexed)
-            Semantics(
-              selected: i == selected,
-              button: true,
-              child: GestureDetector(
-                onTap: () => onSelect(i),
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: ShapeDecoration(
-                    shape: StadiumBorder(
-                      side: BorderSide(color: c.borderDefault),
-                    ),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: ShapeDecoration(
-                      color: i == selected ? c.actionPrimary : c.surfaceRaised,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: i == selected ? c.textOnColor : c.textStrong,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
+    child: Row(
+      spacing: 4,
+      children: [
+        for (final (i, label) in labels.indexed)
+          FilterPill(label, selected: i == selected, onTap: () => onSelect(i)),
+      ],
+    ),
+  );
 }
 
 /// Loads once; loading shows skeleton rows, a failure shows Retry.
@@ -462,76 +435,24 @@ class _LoaderState<T> extends State<_Loader<T>> {
   late Future<T> _future = widget.load();
 
   @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return FutureBuilder<T>(
-      future: _future,
-      builder: (context, snap) => switch (snap) {
-        AsyncSnapshot(hasData: true, :final data) => widget.builder(data as T),
-        AsyncSnapshot(hasError: true) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                "Couldn't load media",
-                style: TextStyle(fontSize: 15, color: c.textMuted),
-              ),
-              TextButton(
-                onPressed: () => setState(() {
-                  _future = widget.load();
-                }),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) => FutureBuilder<T>(
+    future: _future,
+    builder: (context, snap) => switch (snap) {
+      // Asking again shows the skeleton, not the last failure.
+      _ when snap.connectionState != ConnectionState.done => const RowsSkeleton(
+        key: Key('media-skeleton'),
+      ),
+      AsyncSnapshot(hasData: true, :final data) => widget.builder(data as T),
+      _ => Align(
+        alignment: Alignment.topCenter,
+        child: RetryBanner(
+          message: "Couldn't load media",
+          onRetry: () => setState(() {
+            _future = widget.load();
+          }),
         ),
-        _ => ListView(
-          key: const Key('media-skeleton'),
-          padding: const EdgeInsets.fromLTRB(15, 47, 15, 0),
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            for (var i = 0; i < 4; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                  children: [
-                    _Box(36, 36, c.surfaceRaised),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Box(160, 14, c.surfaceRaised),
-                          const SizedBox(height: 8),
-                          _Box(90, 10, c.surfaceRaised),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      },
-    );
-  }
-}
-
-class _Box extends StatelessWidget {
-  const _Box(this.width, this.height, this.color);
-
-  final double width;
-  final double height;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(6),
-    ),
+      ),
+    },
   );
 }
 
@@ -564,22 +485,7 @@ class _List extends StatelessWidget {
         ),
       ),
     );
-    if (children.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          head,
-          Expanded(
-            child: Center(
-              child: Text(
-                empty,
-                style: TextStyle(fontSize: 15, color: c.textMuted),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
+    if (children.isEmpty) return EmptyPage(empty);
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(child: head),

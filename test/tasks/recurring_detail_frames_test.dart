@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_colors.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/screens/recurring_screen.dart';
-import 'package:tasko/tasks/tasks_api.dart';
+import 'package:tasko/widgets/pill_button.dart';
 
 import '../fixture.dart';
 
@@ -28,9 +27,10 @@ void main() {
       MaterialApp(
         theme: theme,
         home: Scaffold(
-          body: RepositoryProvider<TasksApi>.value(
-            value: fixtureApi(today: today, viewer: viewer),
-            child: RecurringTab(now: today),
+          body: inShell(
+            fixtureApi(today: today, viewer: viewer),
+            today,
+            RecurringTab(onHome: () {}, now: today),
           ),
         ),
       ),
@@ -62,15 +62,16 @@ void main() {
           late.style!.color,
           AppColors.of(tester.element(find.text('Oct 4, 00:00'))).tintRedText,
         );
-        for (final t in ['Pause', 'Edit', 'More']) {
+        for (final t in ['Edit', 'More']) {
           expect(find.byTooltip(t), findsOneWidget, reason: t);
         }
+        expect(find.textContaining('. tech'), findsNothing, reason: 'the code');
       });
 
       testWidgets('a member reads it, with no actions', (tester) async {
         await open(tester, theme, viewer: 'mira');
         expect(find.text('Every weekday · 09:00'), findsOneWidget);
-        for (final t in ['Pause', 'Edit', 'More']) {
+        for (final t in ['Edit', 'More']) {
           expect(find.byTooltip(t), findsNothing, reason: t);
         }
       });
@@ -78,15 +79,17 @@ void main() {
       testWidgets('recurring ! detail ! paused: pause, then start makes the '
           'next task', (tester) async {
         await open(tester, theme);
-        await tap(tester, find.byTooltip('Pause'));
+        await tap(tester, find.byTooltip('More'));
+        expect(find.text('Start'), findsNothing);
+        await tap(tester, find.text('Pause'));
         expect(
           find.text('Paused · no new tasks until started'),
           findsOneWidget,
         );
-        expect(find.byTooltip('Start'), findsOneWidget);
-        await tap(tester, find.byTooltip('Start'));
+        await tap(tester, find.byTooltip('More'));
+        expect(find.text('Pause'), findsNothing);
+        await tap(tester, find.text('Start'));
         expect(find.text('6 tasks'), findsOneWidget);
-        expect(find.byTooltip('Pause'), findsOneWidget);
       });
 
       testWidgets('a paused one opens paused', (tester) async {
@@ -97,18 +100,36 @@ void main() {
         );
       });
 
-      testWidgets('recurring ! detail ! more-menu: Stop recurring ends it', (
-        tester,
-      ) async {
+      testWidgets('recurring ! detail ! more-menu: Stop recurring asks first '
+          '(v2-B55)', (tester) async {
         await open(tester, theme);
         await tap(tester, find.byTooltip('More'));
         expect(find.text('Stop recurring'), findsOneWidget);
         expect(find.text('Delete'), findsOneWidget);
         await tap(tester, find.text('Stop recurring'));
+        expect(find.text('Stop “Standup notes”?'), findsOneWidget);
+        await tap(tester, find.text('Cancel'));
+        expect(find.text('Ended'), findsNothing);
+        await tap(tester, find.byTooltip('More'));
+        await tap(tester, find.text('Stop recurring'));
+        await tap(tester, find.widgetWithText(PillButton, 'Stop recurring'));
         expect(find.text('Ended'), findsOneWidget);
-        expect(find.byTooltip('Pause'), findsNothing);
         expect(find.byTooltip('Edit'), findsNothing);
-        expect(find.byTooltip('More'), findsOneWidget, reason: 'Delete stays');
+        await tap(tester, find.byTooltip('More'));
+        expect(find.text('Delete'), findsOneWidget);
+        expect(find.text('Pause'), findsNothing);
+      });
+
+      testWidgets('stopped while it is being edited: the edit closes', (
+        tester,
+      ) async {
+        await open(tester, theme);
+        await tap(tester, find.byTooltip('Edit'));
+        await tap(tester, find.byTooltip('More'));
+        await tap(tester, find.text('Stop recurring'));
+        await tap(tester, find.widgetWithText(PillButton, 'Stop recurring'));
+        expect(find.text('Save changes'), findsNothing);
+        expect(find.text('Ended'), findsOneWidget);
       });
 
       testWidgets('recurring ! detail ! delete-confirm: its counts, then the '
@@ -150,7 +171,7 @@ void main() {
         expect(find.text('Daily standup'), findsOneWidget);
         expect(find.text('Wed, Oct 7 · 09:00'), findsOneWidget);
         expect(find.byTooltip('Edit'), findsOneWidget);
-        expect(find.text('changes saved'), findsOneWidget);
+        expect(find.text('Changes saved'), findsOneWidget);
         await tester.pump(const Duration(seconds: 3)); // the toast goes
       });
 

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_colors.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/core/theme/appearance_cubit.dart';
+import 'package:tasko/notifications/bell_button.dart';
 import 'package:tasko/shell/app_shell.dart';
 import 'package:tasko/shell/nav_bar.dart';
 import 'package:tasko/tasks/home_cubit.dart';
@@ -142,6 +143,31 @@ void main() {
       find.text('Fix the broken sign-up link', skipOffstage: false),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a project made from another tab opens on Home (v2-B54)', (
+    tester,
+  ) async {
+    await pump(tester);
+    for (final (tip, tab) in [
+      ('Recurring', RecurringTab),
+      ('Discussion', DiscussionTab),
+      ('Media', MediaTab),
+    ]) {
+      await tester.tap(find.byTooltip(tip));
+      await tester.pumpAndSettle();
+      expect(find.byType(BellButton), findsOneWidget, reason: tip);
+      await tester.tap(find.byTooltip('Create'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New Project'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('project-name')), 'By $tip');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(tab), findsNothing, reason: tip);
+      expect(find.text('By $tip'), findsOneWidget, reason: 'its chip');
+    }
   });
 
   testWidgets('the avatar fills blue while Account is open', (tester) async {

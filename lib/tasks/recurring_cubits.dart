@@ -45,21 +45,21 @@ class RecurringListCubit extends Cubit<RecurringListState>
 }
 
 /// One recurring task: [detail] once loaded; [busy] while an action runs;
-/// [actionFailed] when one was refused or offline (the screen toasts);
+/// [problem] when one was refused or offline (the screen toasts it);
 /// [deleted] once it is gone (the screen closes).
 class RecurringDetailState {
   const RecurringDetailState({
     this.detail,
     this.failed = false,
     this.busy = false,
-    this.actionFailed = false,
+    this.problem,
     this.deleted = false,
   });
 
   final RecurringDetail? detail;
   final bool failed;
   final bool busy;
-  final bool actionFailed;
+  final String? problem;
   final bool deleted;
 
   RecurringTask? get schedule => detail?.schedule;
@@ -111,8 +111,8 @@ class RecurringDetailCubit extends Cubit<RecurringDetailState>
     try {
       await _api.deleteRecurring(id);
       emit(_with(deleted: true));
-    } catch (_) {
-      emit(_with(actionFailed: true));
+    } catch (e) {
+      emit(_with(problem: refusalOf(e) ?? "Couldn't change it"));
     }
   }
 
@@ -122,19 +122,19 @@ class RecurringDetailCubit extends Cubit<RecurringDetailState>
     try {
       await call();
       emit(RecurringDetailState(detail: await _api.recurringTask(id)));
-    } catch (_) {
-      emit(_with(actionFailed: true));
+    } catch (e) {
+      emit(_with(problem: refusalOf(e) ?? "Couldn't change it"));
     }
   }
 
   RecurringDetailState _with({
     bool busy = false,
-    bool actionFailed = false,
+    String? problem,
     bool deleted = false,
   }) => RecurringDetailState(
     detail: state.detail,
     busy: busy,
-    actionFailed: actionFailed,
+    problem: problem,
     deleted: deleted,
   );
 }

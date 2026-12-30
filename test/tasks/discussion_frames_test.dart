@@ -14,6 +14,7 @@ import 'package:tasko/tasks/screens/discussion_screen.dart';
 import 'package:tasko/tasks/screens/task_detail_page.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/comment_row.dart';
+import 'package:tasko/widgets/loading.dart';
 
 import '../fixture.dart';
 
@@ -145,12 +146,29 @@ void main() {
         expect(find.text('Write a comment…'), findsNothing);
       });
 
+      testWidgets('a search that finds nothing can be cleared', (tester) async {
+        await openList(tester, theme);
+        final field = find.byType(EditableText);
+        await tester.tap(field);
+        await tester.enterText(field, 'zzz');
+        await tester.pumpAndSettle();
+        await tester.enterText(field, '');
+        await tester.pump();
+        expect(
+          tester.widget<EditableText>(field).focusNode.hasFocus,
+          isTrue,
+          reason: 'the box stays while the full list is on its way',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('2 UNREAD'), findsOneWidget);
+      });
+
       testWidgets('no search hits say so', (tester) async {
         await openList(tester, theme);
         await tester.enterText(find.byType(TextField), 'nothing like this');
         await tester.pumpAndSettle();
         expect(
-          find.text('No discussions match “nothing like this”.'),
+          find.text('No discussions match “nothing like this”'),
           findsOneWidget,
         );
       });
@@ -158,6 +176,7 @@ void main() {
       testWidgets('empty, loading and a failed load', (tester) async {
         Widget view(DiscussionList? list, {bool failed = false}) => Scaffold(
           body: DiscussionListView(
+            top: const SizedBox(),
             list: list,
             failed: failed,
             me: const User(id: 1, name: 'Mira'),
@@ -168,9 +187,10 @@ void main() {
           ),
         );
         await pumpView(tester, theme, view(const DiscussionList([], 0)));
-        expect(find.textContaining('No discussions yet'), findsOneWidget);
+        expect(find.text('No discussions yet'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing, reason: 'none to search');
         await pumpView(tester, theme, view(null));
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(RowsSkeleton), findsOneWidget);
         await pumpView(tester, theme, view(null, failed: true));
         expect(find.text('Retry'), findsOneWidget);
       });
@@ -183,7 +203,7 @@ void main() {
       testWidgets('a thread with files: three across, and Media\'s tile for a '
           'document', (tester) async {
         await openList(tester, theme);
-        expect(find.text('You: sent an attachment'), findsOneWidget);
+        expect(find.text('You: sent a file'), findsOneWidget);
         await tester.tap(find.text('Translate the pricing page'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

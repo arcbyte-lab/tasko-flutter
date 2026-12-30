@@ -52,20 +52,26 @@ class _CommentComposerState extends State<CommentComposer> {
     super.dispose();
   }
 
+  /// A toast this far up sits just over the composer.
+  double get _top => (context.size?.height ?? 48) + 4;
+
   Future<void> _attach() async {
     final picked = await widget.pickFiles();
     if (!mounted) return;
     final error = _cubit.add(picked);
-    if (error != null) showToast(context, error);
+    if (error == null) return;
+    showToast(context, error, error: true, up: _top, withKeyboard: true);
   }
 
   Future<void> _send() async {
     if (!_cubit.canSend(_field.text)) return;
     // Taken now: the page may be gone when the answer comes.
     final overlay = Overlay.of(context, rootOverlay: true);
+    final up = _top;
     final error = await _cubit.send(_field.text);
     if (error != null) {
-      if (overlay.mounted) showToastOn(overlay, error);
+      if (!overlay.mounted) return;
+      showToastOn(overlay, error, error: true, up: up, withKeyboard: true);
     } else if (mounted) {
       _field.clear();
     }

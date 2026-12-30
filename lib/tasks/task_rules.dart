@@ -257,13 +257,15 @@ String? dueNote(Task t, DateTime now) {
   };
 }
 
-/// "just now", "45m ago", "2h ago", "3d ago", then the short date.
+/// "just now", "45m ago", "2h ago", "3d ago", "2w ago", then after five weeks
+/// the short date.
 String relativeTime(DateTime then, DateTime now) {
   final d = now.difference(then);
   if (d.inMinutes < 1) return 'just now';
   if (d.inHours < 1) return '${d.inMinutes}m ago';
   if (d.inDays < 1) return '${d.inHours}h ago';
   if (d.inDays < 7) return '${d.inDays}d ago';
+  if (d.inDays < 35) return '${d.inDays ~/ 7}w ago';
   return shortDate(then, now);
 }
 
