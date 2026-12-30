@@ -1028,7 +1028,9 @@ _Tone _tone(AppColors c, TaskStatus s) => switch (s) {
     bg: c.tintOrangeBg,
     border: c.tintOrangeBorder,
     text: c.tintOrangeText,
-    solid: const Color(0xFFF97316),
+    solid: const Color(
+      0xFFC2410C,
+    ), // darker than drawn, so white text reads (owner)
   ),
   TaskStatus.done => (
     bg: c.tintEmeraldBg,
