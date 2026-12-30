@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../widgets/chips.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/user_avatar.dart';
 import '../models.dart';
 import '../task_detail_cubit.dart';
@@ -42,7 +43,11 @@ class TaskEditBody extends StatefulWidget {
     required this.state,
     required this.today,
     required this.edit,
+    this.subtasks,
   });
+
+  /// Shown under the fields, working as when reading; null for a sub-task.
+  final Widget? subtasks;
 
   final TaskDetailState state;
   final DateTime today;
@@ -83,11 +88,11 @@ class _TaskEditBodyState extends State<TaskEditBody> {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c.surfaceRaised),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c.surfaceRaised),
       ),
     );
@@ -104,19 +109,11 @@ class _TaskEditBodyState extends State<TaskEditBody> {
     }) => GestureDetector(
       key: key,
       onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: MetaChip(leading: leading, label: label),
-          ),
-          if (onTap != null) chevron(),
-        ],
-      ),
+      child: MetaChip(leading: leading, label: label, opens: onTap != null),
     );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(15, 4, 15, 24),
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 24),
       children: [
         TextField(
           key: const Key('edit-title'),
@@ -124,6 +121,7 @@ class _TaskEditBodyState extends State<TaskEditBody> {
           onChanged: widget.edit.onName,
           style: TextStyle(
             fontSize: 28,
+            letterSpacing: -1,
             fontWeight: FontWeight.w500,
             color: c.textStrong,
           ),
@@ -140,20 +138,13 @@ class _TaskEditBodyState extends State<TaskEditBody> {
                 d.code!,
                 style: TextStyle(
                   fontSize: 14,
+                  letterSpacing: -1,
                   fontWeight: FontWeight.w500,
                   color: c.textStrong,
                 ),
               ),
             if (detail.tab.kind != TabKind.private)
-              Flexible(
-                child: Text(
-                  detail.tab.kind == TabKind.division
-                      ? '@${detail.tab.name}'
-                      : detail.tab.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: c.textDefault),
-                ),
-              ),
+              Flexible(child: PlacePill(detail.tab)),
           ],
         ),
         const SizedBox(height: 16),
@@ -278,6 +269,10 @@ class _TaskEditBodyState extends State<TaskEditBody> {
           style: TextStyle(fontSize: 15, color: c.textMuted),
           decoration: field('Add note'),
         ),
+        if (widget.subtasks case final subtasks?) ...[
+          const SizedBox(height: 16),
+          subtasks,
+        ],
       ],
     );
   }
@@ -291,43 +286,12 @@ class TaskEditBar extends StatelessWidget {
   final VoidCallback onSave;
 
   @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    const shape = StadiumBorder();
-    const text = TextStyle(fontSize: 15, fontWeight: FontWeight.w500);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
-      child: Row(
-        spacing: 12,
-        children: [
-          Expanded(
-            child: FilledButton(
-              onPressed: onCancel,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                shape: shape,
-                backgroundColor: c.surfaceRaised,
-                foregroundColor: c.textStrong,
-                textStyle: text,
-              ),
-              child: const Text('Cancel'),
-            ),
-          ),
-          Expanded(
-            child: FilledButton(
-              onPressed: onSave,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                shape: shape,
-                backgroundColor: c.actionPrimary,
-                foregroundColor: c.textOnColor,
-                textStyle: text,
-              ),
-              child: const Text('Save changes'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
+    child: PillButtons(
+      onCancel: onCancel,
+      label: 'Save changes',
+      onPressed: onSave,
+    ),
+  );
 }

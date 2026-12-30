@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../models.dart';
 import '../task_rules.dart';
+import '../../widgets/pill_button.dart';
 import '../../widgets/user_avatar.dart';
 import 'task_badges.dart';
 
@@ -17,16 +17,30 @@ Future<T?> showPicker<T>(BuildContext context, Widget child) =>
       isScrollControlled: true,
       // Keeps a tall sheet (keyboard up) clear of the status bar.
       useSafeArea: true,
-      showDragHandle: true,
       backgroundColor: sheetFill(context),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: _c(context).borderDefault),
       ),
-      builder: (_) => child,
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            margin: const EdgeInsets.only(top: 10, bottom: 14),
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: _c(context).textFaint,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Flexible(child: child),
+        ],
+      ),
     );
 
 /// A picker sheet (v2 frames `… ! … -sheet`): its label, the body, then
-/// "Cancel" and "Done" at the bottom right.
+/// Cancel and Done.
 class PickerFrame extends StatelessWidget {
   const PickerFrame({
     super.key,
@@ -48,7 +62,7 @@ class PickerFrame extends StatelessWidget {
           15,
           0,
           15,
-          8 + MediaQuery.viewInsetsOf(context).bottom,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -65,33 +79,11 @@ class PickerFrame extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Flexible(child: child),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: c.textMuted,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: onDone,
-                  child: Text(
-                    'Done',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: c.tintBlueText,
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 16),
+            PillButtons(
+              onCancel: () => Navigator.pop(context),
+              label: 'Done',
+              onPressed: onDone,
             ),
           ],
         ),
@@ -134,7 +126,15 @@ class _TabPickerState extends State<TabPicker> {
     );
     Widget label(String text) => Padding(
       padding: EdgeInsets.only(top: 12, bottom: 4),
-      child: Text(text, style: groupLabelStyle()),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.5,
+          color: _c(context).textMuted,
+        ),
+      ),
     );
     final projects = widget.tabs.where((t) => t.kind == TabKind.project);
     return PickerFrame(
@@ -439,7 +439,7 @@ class _DueDatePickerState extends State<DueDatePicker> {
           for (var r = 0; r < rows; r++)
             Row(children: [for (var c = 0; c < 7; c++) cell(r * 7 + c)]),
           if (widget.withTime) ...[
-            Divider(height: 17),
+            SizedBox(height: 12),
             Row(
               children: [
                 Expanded(child: Text('Time', style: TextStyle(fontSize: 15))),
@@ -454,9 +454,7 @@ class _DueDatePickerState extends State<DueDatePicker> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _c(context).textStrong,
                     side: BorderSide(color: _c(context).borderDefault),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
+                    shape: StadiumBorder(),
                   ),
                   icon: Icon(
                     Icons.schedule,
@@ -538,15 +536,15 @@ class _AssigneePickerState extends State<AssigneePicker> {
 InputDecoration _searchDecoration(BuildContext context, String hint) =>
     InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: _c(context).textSubtle),
+      hintStyle: TextStyle(color: _c(context).textMuted),
       prefixIcon: Icon(Icons.search, color: _c(context).textMuted),
       isDense: true,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(100),
         borderSide: BorderSide(color: _c(context).borderDefault),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(100),
         borderSide: BorderSide(color: _c(context).borderDefault),
       ),
     );
@@ -702,8 +700,5 @@ String memberRoleLabel(String role) =>
 
 AppColors _c(BuildContext context) => AppColors.of(context);
 
-/// The picker and create sheets' fill: a step up from the page, as drawn.
-Color sheetFill(BuildContext context) {
-  final c = AppColors.of(context);
-  return Color.lerp(c.surfaceBase, c.surfaceRaised, 0.47)!;
-}
+/// Every sheet's fill, as drawn.
+Color sheetFill(BuildContext context) => _c(context).surfaceBase;

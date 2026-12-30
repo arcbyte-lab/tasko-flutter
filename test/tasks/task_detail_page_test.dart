@@ -92,6 +92,8 @@ void main() {
           onRetry: () => retried++,
           onProofs: () {},
           onExtension: () {},
+          onApproveExtension: () {},
+          onRejectExtension: () {},
           onDiscussion: () {},
           onEdit: () {},
           onArchive: () {},

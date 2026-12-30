@@ -158,8 +158,7 @@ void main() {
         expect(bar(Priority.medium, 1), colors.tintAmberText);
         expect(bar(Priority.high, 2), colors.tintRedText);
         expect(bar(Priority.urgent, 3), colors.tintRoseText);
-        final cancel = tester.widget<Text>(find.text('Cancel'));
-        expect(cancel.style!.color, colors.textMuted);
+        expect(find.widgetWithText(FilledButton, 'Cancel'), findsOneWidget);
       });
 
       testWidgets('assignee: Me first, each role as written', (tester) async {
@@ -189,7 +188,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.enterText(title(), 'Upload banners');
         await tester.pump();
-        await tester.tap(find.widgetWithText(TextButton, 'Done'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Done'));
         await tester.pumpAndSettle();
         expect(find.byType(CreateTaskForm), findsNothing);
         final made = (await api.tasksFor(
@@ -202,15 +201,15 @@ void main() {
         tester,
       ) async {
         await openSheet(tester, 'mira', 'tasko-web');
-        final done = find.widgetWithText(TextButton, 'Done');
-        expect(tester.widget<TextButton>(done).onPressed, isNull);
+        final done = find.widgetWithText(FilledButton, 'Done');
+        expect(tester.widget<FilledButton>(done).onPressed, isNull);
         await tester.enterText(
           title(),
           'Prepare the launch checklist for every market and every store',
         );
         await tester.pump();
         expect(tester.takeException(), isNull);
-        expect(tester.widget<TextButton>(done).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(done).onPressed, isNotNull);
       });
     });
   }

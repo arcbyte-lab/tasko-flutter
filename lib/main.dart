@@ -99,8 +99,6 @@ class _TaskoAppState extends State<TaskoApp> {
           theme: lightTheme,
           darkTheme: darkTheme,
           themeMode: context.watch<AppearanceCubit>().state,
-          // v2 is the base theme for every screen (v2-B4); the v1 screens
-          // that are left wrap themselves in V1Screen until restyled.
           navigatorKey: _navigator,
           home: switch (session.status) {
             SessionStatus.reading => const Scaffold(

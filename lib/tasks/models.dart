@@ -494,6 +494,28 @@ class Proof {
   );
 }
 
+/// More time asked for a task (v2-B49): waiting for a reviewer, or rejected
+/// with a reason. An approved one shows as the task's new due date.
+class ExtensionRequest {
+  const ExtensionRequest({
+    required this.id,
+    required this.by,
+    required this.newDue,
+    this.reason = '',
+    this.rejected = false,
+    this.decidedBy,
+    this.decisionReason,
+  });
+
+  final int id;
+  final User by;
+  final DateTime newDue;
+  final String reason;
+  final bool rejected;
+  final User? decidedBy;
+  final String? decisionReason;
+}
+
 /// What Task Detail shows beyond the row. The server decides the `can*`
 /// flags from roles (arcbyte decision 0004), so the app does not repeat
 /// those rules.
@@ -505,7 +527,8 @@ class TaskDetail {
     this.assignee,
     this.proof,
     this.proofs = const [],
-    this.pendingExtension,
+    this.extension,
+    this.canDecideExtension = false,
     this.reviewers = const [],
     this.canReview = false,
     this.canArchive = false,
@@ -531,8 +554,15 @@ class TaskDetail {
   /// Every proof, newest first (the first is [proof]).
   final List<Proof> proofs;
 
-  /// The due date an assignee asked for and nobody has decided on yet.
-  final DateTime? pendingExtension;
+  /// The last request for more time, unless it was approved.
+  final ExtensionRequest? extension;
+
+  /// The viewer reviews the task, and [extension] waits for a decision.
+  final bool canDecideExtension;
+
+  /// The due date asked for, while nobody has decided.
+  DateTime? get pendingExtension =>
+      extension == null || extension!.rejected ? null : extension!.newDue;
 
   /// Who may approve or reject it (0040), by name: the reviewer chip.
   final List<User> reviewers;

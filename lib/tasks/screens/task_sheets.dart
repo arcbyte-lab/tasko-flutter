@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../widgets/pill_button.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../widgets/pickers.dart';
 import '../widgets/task_badges.dart';
 
-/// A v2 sheet: its label, the body, then text actions at the bottom right
-/// (`… ! actions`), as the task detail frames draw them.
+/// A v2 sheet: its label, the body, then its buttons, as the task detail
+/// frames draw them.
 class _SheetFrame extends StatelessWidget {
   const _SheetFrame({
     required this.label,
@@ -17,7 +18,7 @@ class _SheetFrame extends StatelessWidget {
 
   final String label;
   final Widget child;
-  final List<Widget> actions;
+  final Widget actions;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +29,7 @@ class _SheetFrame extends StatelessWidget {
           15,
           0,
           15,
-          8 + MediaQuery.viewInsetsOf(context).bottom,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -45,8 +46,8 @@ class _SheetFrame extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Flexible(child: child),
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+            const SizedBox(height: 16),
+            actions,
           ],
         ),
       ),
@@ -54,90 +55,17 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
-Widget _textAction(
-  BuildContext context,
-  String label,
-  Color color,
-  VoidCallback? onTap,
-) => TextButton(
-  onPressed: onTap,
-  child: Text(
-    label,
-    style: TextStyle(
-      fontSize: 15,
-      fontWeight: FontWeight.w500,
-      color: onTap == null ? AppColors.of(context).textDisabled : color,
-    ),
-  ),
-);
-
 String _when(DateTime d, DateTime today) =>
     '${shortDate(d, today)}, ${formatTime(TimeOfDay.fromDateTime(d))}';
 
-/// `… ! archive-confirm` (0030): resolves true to archive.
-Future<bool> showArchiveConfirm(
+/// A question before something goes: true on [action].
+Future<bool> _confirm(
   BuildContext context, {
-  required String name,
-  required int subtasks,
-}) async =>
-    await showPicker<bool>(
-      context,
-      Builder(
-        builder: (context) {
-          final c = AppColors.of(context);
-          final withSubs = switch (subtasks) {
-            0 => '',
-            1 => ', with its sub-task',
-            _ => ', with its $subtasks sub-tasks',
-          };
-          return _SheetFrame(
-            label: 'ARCHIVE TASK',
-            actions: [
-              _textAction(
-                context,
-                'Cancel',
-                c.textMuted,
-                () => Navigator.pop(context, false),
-              ),
-              _textAction(
-                context,
-                'Archive',
-                c.actionDanger,
-                () => Navigator.pop(context, true),
-              ),
-            ],
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Text(
-                  'Archive “$name”?',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                    color: c.textStrong,
-                  ),
-                ),
-                Text(
-                  'It leaves every list$withSubs. '
-                  'Its proofs and discussion are kept.',
-                  style: TextStyle(fontSize: 15, color: c.textMuted),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    ) ??
-    false;
-
-/// `recurring ! detail ! delete-confirm` (0024): the schedule goes with its
-/// waiting tasks; [message] counts them. True on Delete.
-Future<bool> showRecurringDeleteConfirm(
-  BuildContext context, {
-  required String name,
+  required String label,
+  required String question,
   required String message,
+  required String action,
+  bool danger = true,
 }) async =>
     await showPicker<bool>(
       context,
@@ -145,28 +73,20 @@ Future<bool> showRecurringDeleteConfirm(
         builder: (context) {
           final c = AppColors.of(context);
           return _SheetFrame(
-            label: 'DELETE RECURRING TASK',
-            actions: [
-              _textAction(
-                context,
-                'Cancel',
-                c.textMuted,
-                () => Navigator.pop(context, false),
-              ),
-              _textAction(
-                context,
-                'Delete',
-                c.actionDanger,
-                () => Navigator.pop(context, true),
-              ),
-            ],
+            label: label,
+            actions: PillButtons(
+              onCancel: () => Navigator.pop(context, false),
+              label: action,
+              danger: danger,
+              onPressed: () => Navigator.pop(context, true),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 6,
               children: [
                 Text(
-                  'Delete “$name”?',
+                  question,
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
@@ -184,6 +104,192 @@ Future<bool> showRecurringDeleteConfirm(
       ),
     ) ??
     false;
+
+/// `… ! archive-confirm` (0030).
+Future<bool> showArchiveConfirm(
+  BuildContext context, {
+  required String name,
+  required int subtasks,
+}) => _confirm(
+  context,
+  label: 'ARCHIVE TASK',
+  question: 'Archive “$name”?',
+  message:
+      'It leaves every list${switch (subtasks) {
+        0 => '',
+        1 => ', with its sub-task',
+        _ => ', with its $subtasks sub-tasks',
+      }}. Its proofs and discussion are kept.',
+  action: 'Archive',
+  danger: false,
+);
+
+/// `task ! sub-tasks ! delete-confirm` (v2-B49).
+Future<bool> showSubtaskDeleteConfirm(BuildContext context, String name) =>
+    _confirm(
+      context,
+      label: 'DELETE SUB-TASK',
+      question: 'Delete “$name”?',
+      message: 'It is removed from this task.',
+      action: 'Delete',
+    );
+
+/// `recurring ! detail ! delete-confirm` (0024): the schedule goes with its
+/// waiting tasks; [message] counts them.
+Future<bool> showRecurringDeleteConfirm(
+  BuildContext context, {
+  required String name,
+  required String message,
+}) => _confirm(
+  context,
+  label: 'DELETE RECURRING TASK',
+  question: 'Delete “$name”?',
+  message: message,
+  action: 'Delete',
+);
+
+/// `… ! reject` and `… ! extension-reject`: the required reason, or null.
+Future<String?> showRejectSheet(
+  BuildContext context, {
+  String label = 'REJECT',
+}) => showPicker<String>(
+  context,
+  _FieldSheet(
+    label: label,
+    field: 'Reason (required)',
+    action: 'Reject',
+    danger: true,
+    lines: 3,
+    valid: (v) => v.isNotEmpty,
+  ),
+);
+
+/// `… ! link`: the http(s) link that is the proof (0007), or null.
+Future<String?> showProofSheet(BuildContext context) => showPicker<String>(
+  context,
+  _FieldSheet(
+    label: 'SUBMIT PROOF',
+    field: 'Link (required)',
+    action: 'Send for review',
+    valid: (v) {
+      final uri = Uri.tryParse(v);
+      return uri != null &&
+          (uri.scheme == 'https' || uri.scheme == 'http') &&
+          uri.host.isNotEmpty;
+    },
+  ),
+);
+
+/// One required field over one button, grey until [valid]. Pops the text,
+/// trimmed.
+class _FieldSheet extends StatefulWidget {
+  const _FieldSheet({
+    required this.label,
+    required this.field,
+    required this.action,
+    required this.valid,
+    this.danger = false,
+    this.lines = 1,
+  });
+
+  final String label;
+  final String field;
+  final String action;
+  final bool Function(String text) valid;
+  final bool danger;
+  final int lines;
+
+  @override
+  State<_FieldSheet> createState() => _FieldSheetState();
+}
+
+class _FieldSheetState extends State<_FieldSheet> {
+  String _text = '';
+
+  @override
+  Widget build(BuildContext context) => _SheetFrame(
+    label: widget.label,
+    actions: PillButton(
+      widget.action,
+      danger: widget.danger,
+      onPressed: widget.valid(_text)
+          ? () => Navigator.pop(context, _text)
+          : null,
+    ),
+    child: SingleChildScrollView(
+      child: _Field(
+        label: widget.field,
+        lines: widget.lines,
+        autofocus: true,
+        keyboardType: widget.lines == 1 ? TextInputType.url : null,
+        onChanged: (v) => setState(() => _text = v.trim()),
+      ),
+    ),
+  );
+}
+
+/// A labelled text box on a sheet.
+class _Field extends StatelessWidget {
+  const _Field({
+    super.key,
+    required this.label,
+    required this.onChanged,
+    this.lines = 1,
+    this.hint,
+    this.autofocus = false,
+    this.keyboardType,
+  });
+
+  final String label;
+  final ValueChanged<String> onChanged;
+  final int lines;
+  final String? hint;
+  final bool autofocus;
+  final TextInputType? keyboardType;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: c.textMuted,
+            ),
+          ),
+        ),
+        Semantics(
+          label: label,
+          child: TextField(
+            autofocus: autofocus,
+            onChanged: onChanged,
+            minLines: lines,
+            maxLines: lines == 1 ? 1 : 5,
+            keyboardType: keyboardType,
+            style: TextStyle(fontSize: 15, color: c.textStrong),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: TextStyle(color: c.textMuted),
+              filled: true,
+              fillColor: c.surfaceRaised,
+              contentPadding: const EdgeInsets.all(12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// `… ! extension-sheet` (0018): the current due, a new one, and a required
 /// reason. Resolves to (new due, reason), or null.
@@ -232,22 +338,13 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
 
     return _SheetFrame(
       label: 'REQUEST EXTENSION',
-      actions: [
-        _textAction(
-          context,
-          'Cancel',
-          c.textMuted,
-          () => Navigator.pop(context),
-        ),
-        _textAction(
-          context,
-          'Send request',
-          c.tintBlueText,
-          ready
-              ? () => Navigator.pop(context, (_newDue!, _reason.trim()))
-              : null,
-        ),
-      ],
+      actions: PillButtons(
+        onCancel: () => Navigator.pop(context),
+        label: 'Send request',
+        onPressed: ready
+            ? () => Navigator.pop(context, (_newDue!, _reason.trim()))
+            : null,
+      ),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -302,31 +399,12 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              'Reason (required)',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: c.textMuted,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
+            _Field(
               key: const Key('extension-reason'),
+              label: 'Reason (required)',
+              hint: 'Why it needs more time',
+              lines: 3,
               onChanged: (v) => setState(() => _reason = v),
-              minLines: 3,
-              maxLines: 5,
-              style: TextStyle(fontSize: 15, color: c.textStrong),
-              decoration: InputDecoration(
-                hintText: 'Why it needs more time',
-                hintStyle: TextStyle(color: c.textSubtle),
-                filled: true,
-                fillColor: c.surfaceRaised,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-              ),
             ),
           ],
         ),
@@ -351,14 +429,11 @@ Future<void> showSubmissions(
       final c = AppColors.of(context);
       return _SheetFrame(
         label: 'SUBMISSIONS · ${proofs.length}',
-        actions: [
-          _textAction(
-            context,
-            'Close',
-            c.tintBlueText,
-            () => Navigator.pop(context),
-          ),
-        ],
+        actions: PillButton(
+          'Close',
+          secondary: true,
+          onPressed: () => Navigator.pop(context),
+        ),
         child: proofs.isEmpty
             ? Text(
                 'Nothing sent yet.',

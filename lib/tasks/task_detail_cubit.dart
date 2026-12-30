@@ -60,9 +60,13 @@ class TaskDetailState {
       (task.creatorId == me!.id ||
           detail!.reviewers.any((u) => u.id == me!.id));
 
-  /// Edit mode: a personal task's owner, or a team task's assignee or leads.
-  bool get canEdit =>
+  /// A personal task's owner, or a team task's assignee or leads.
+  bool get _works =>
       _write && (task.personal || isLead || task.assigneeId == me!.id);
+
+  /// Edit mode. A task a schedule made changes through the schedule (owner,
+  /// 2026-12-30).
+  bool get canEdit => _works && (task.recurringTaskId == null || isSubtask);
 
   /// The assignee can't move the due date, only ask for more time (0018).
   bool get canEditDue => task.personal ? canEdit : isLead;
@@ -72,7 +76,7 @@ class TaskDetailState {
   bool get canEditProofRule => isLead && task.status != TaskStatus.review;
 
   /// Add, rename and delete sub-tasks: the parent's editors (0028).
-  bool get canChangeSubtasks => !isSubtask && canEdit;
+  bool get canChangeSubtasks => !isSubtask && _works;
 
   /// An Image or File task's proof is picked from the phone and uploaded
   /// (v2-B24); a Link task's is a pasted link.
@@ -171,6 +175,7 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
   Future<void> save() async {
     final d = state.draft;
     if (d == null) return;
+    final before = state.task;
     final name = d.name.trim();
     final note = (d.description ?? '').trim();
     final t = d.copyWith(
@@ -178,7 +183,12 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
       description: () => note.isEmpty ? null : note,
     );
     emit(state.copyWith(draft: () => null, draftAssignee: () => null, task: t));
-    await _api.updateTask(t);
+    try {
+      emit(state.copyWith(task: await _api.updateTask(t)));
+    } catch (_) {
+      emit(state.copyWith(task: before)); // as the server still has it
+      rethrow;
+    }
     await load(); // the assignee shown may have changed
   }
 
@@ -233,6 +243,24 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
   Future<void> requestExtension(DateTime newDue, String reason) async {
     await _api.requestExtension(state.task, newDue, reason);
     await load();
+  }
+
+  /// Reloads also when it fails: another reviewer may have decided first.
+  Future<void> decideExtension({required bool approve, String? reason}) async {
+    try {
+      emit(
+        state.copyWith(
+          task: await _api.decideExtension(
+            state.task,
+            state.detail!.extension!,
+            approve: approve,
+            reason: reason,
+          ),
+        ),
+      );
+    } finally {
+      await load();
+    }
   }
 
   Future<void> archive() => _api.archiveTask(state.task);

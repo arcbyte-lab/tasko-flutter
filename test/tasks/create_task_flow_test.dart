@@ -39,7 +39,7 @@ void main() {
   );
 
   /// The sheet's own Done, or a picker's on top of it.
-  Finder done() => find.widgetWithText(TextButton, 'Done').last;
+  Finder done() => find.widgetWithText(FilledButton, 'Done').last;
 
   Future<void> pick(WidgetTester tester, String icon) async {
     await tester.tap(find.byTooltip(icon));
@@ -57,7 +57,7 @@ void main() {
     }
     expect(find.byTooltip('Repeat'), findsNothing, reason: 'a project');
     expect(find.text('Medium · Me'), findsOneWidget);
-    expect(tester.widget<TextButton>(done()).onPressed, isNull);
+    expect(tester.widget<FilledButton>(done()).onPressed, isNull);
 
     await tester.enterText(title().first, 'Prepare demo');
 

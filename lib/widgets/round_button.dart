@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 
 /// A raised round icon button (v2-B5): the top bars' actions. [size] is
-/// 36×36 (a circle, task detail) or 36×28 (a pill, home). A null [onTap]
+/// 36×28 (a pill). A null [onTap]
 /// greys it out.
 class RoundButton extends StatelessWidget {
   const RoundButton({
@@ -12,7 +12,7 @@ class RoundButton extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.child,
-    this.size = const Size(36, 36),
+    this.size = const Size(36, 28),
     this.active = false,
   }) : assert(icon != null || child != null);
 

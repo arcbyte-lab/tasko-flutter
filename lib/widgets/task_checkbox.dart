@@ -35,6 +35,7 @@ class TaskCheckbox extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         activeColor: c.actionPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         side: BorderSide(color: c.textSubtle, width: 1.5),
       ),
     );

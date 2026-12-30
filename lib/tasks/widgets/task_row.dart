@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_palette.dart';
-import '../../core/theme/app_theme.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../../widgets/user_avatar.dart';
@@ -42,15 +40,6 @@ class TaskRow extends StatelessWidget {
 
   /// Where the task lives: its division or project, before the code.
   final String? tabName;
-
-  static Color priorityColor(
-    Priority p, [
-    AppPalette palette = AppPalette.light,
-  ]) => switch (p) {
-    Priority.urgent => V1Colors.destructive,
-    Priority.high => palette.foreground,
-    Priority.medium || Priority.low => palette.muted,
-  };
 
   @override
   Widget build(BuildContext context) {
